@@ -55,7 +55,7 @@ reports an error.
 
 | Method | Path | Body | Notes |
 | --- | --- | --- | --- |
-| `POST` | `/api/games` | `{"type":"chess"\|"checkers","humanColor":"white"\|"black","elo":1320-3190}` | Creates a game vs the AI. `elo` is optional (chess only): Stockfish's own `UCI_Elo` scale; `0`, absent or `3190` means full strength |
+| `POST` | `/api/games` | `{"type":"chess"\|"checkers","humanColor":"white"\|"black","elo":1320-3190}` | Creates a game vs the AI. `elo` is optional (chess only): 800-3190, where 1320-3190 is Stockfish's own `UCI_Elo` scale and 800-1319 is its weakest setting plus random slips; `0`, absent or `3190` means full strength |
 | `GET` | `/api/games` | | Latest 50 games |
 | `GET` | `/api/games/:id` | | One game |
 | `GET` | `/api/games/:id/legal-moves` | | Chess: UCI (`e2e4`). Checkers: `9-13`, `9x18x27` |

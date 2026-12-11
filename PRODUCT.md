@@ -16,7 +16,7 @@ A small web "board game club house". It plays chess and checkers against an AI a
 
 ## Positioning
 
-While it is your turn, goroutines score every move you could play in parallel, and the best six appear as small boards with their scores, updating live. A neighbouring chess site shows one evaluation bar; this shows the options themselves.
+While it is your turn, goroutines score every move you could play in parallel, and the best four appear as small boards with their scores, updating live. A neighbouring chess site shows one evaluation bar; this shows the options themselves.
 
 ## Operating Context
 
@@ -25,7 +25,7 @@ One board at a time, long sessions, repeated moves, keyboard and mouse. The AI a
 ## Capabilities and Constraints
 
 - Chess (Stockfish) and checkers (own Go minimax). Click a piece to see legal moves (dot = move, ring = capture), or drag.
-- A shelf of six boards shows the human's best-scored options; checkers is not on the shelf yet.
+- A shelf of four boards shows the human's best-scored options; checkers is not on the shelf yet.
 - Undecided: friend-versus-friend seats and names, more games, a promotion picker (always a queen today).
 - Stack: React + Vite + plain CSS, existing codebase.
 

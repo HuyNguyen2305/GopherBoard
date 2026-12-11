@@ -4,10 +4,12 @@ import { GameView } from './GameView'
 import { Piece } from './Piece'
 import { Shell } from './Shell'
 
-// Stockfish's own strength scale (UCI_Elo); the top of it is full strength.
-const MIN_ELO = 1320
+// 800 to 1320 is Stockfish's weakest setting plus random slips; above that it is
+// Stockfish's own UCI_Elo scale, whose top (3190) is full strength.
+const MIN_ELO = 800
 const MAX_ELO = 3190
 const rungs: [number, string][] = [
+  [1000, 'still learning how the pieces move'],
   [1450, 'just learning the moves'],
   [1700, 'a friendly club regular'],
   [2000, 'a tournament regular'],
@@ -36,7 +38,7 @@ export default function App() {
       <main className="lobby">
         <div className="intro">
           <h1>Pull up a chair.</h1>
-          <p>Take a game down from the shelf. While it is your turn, the six strongest moves you could play are laid out beside the board, each one scored.</p>
+          <p>Take a game down from the shelf. While it is your turn, the four strongest moves you could play are laid out beside the board, each one scored.</p>
         </div>
         <form
           onSubmit={async (e) => {
@@ -107,7 +109,7 @@ export default function App() {
                 aria-label="Opponent strength, Elo"
                 aria-valuetext={elo >= MAX_ELO ? 'full strength' : `${elo} Elo, ${describe(elo)}`}
               />
-              <p className="ends" aria-hidden="true"><span>{MIN_ELO}</span><span>Stockfish’s own scale</span><span>{MAX_ELO}</span></p>
+              <p className="ends" aria-hidden="true"><span>{MIN_ELO}</span><span>Stockfish’s scale from 1320</span><span>{MAX_ELO}</span></p>
             </fieldset>
           )}
           <button className="deal" type="submit">Deal me in</button>

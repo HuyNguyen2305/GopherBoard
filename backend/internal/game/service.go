@@ -94,7 +94,7 @@ func (s *Service) Create(ctx context.Context, t engine.GameType, humanColor engi
 	if elo >= engine.MaxElo {
 		elo = 0 // the top of the scale is just full strength
 	} else if elo > 0 {
-		elo = max(elo, engine.MinElo)
+		elo = max(elo, engine.LowestElo)
 	}
 	pos := e.StartPosition()
 	turn, _ := e.SideToMove(pos)

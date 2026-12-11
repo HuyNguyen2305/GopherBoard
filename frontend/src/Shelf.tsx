@@ -4,7 +4,7 @@ import { Chessboard } from 'react-chessboard'
 import type { CandidateUpdate, Color } from './api'
 import { BOARD_COLORS } from './colors'
 
-const SHOWN = 6 // two layers of three
+const SHOWN = 4 // the leader and three more: the whole shelf fits on screen
 const MATE = 100000 // the backend's mate score; a mate in n scores MATE - n
 const MOVED = { boxShadow: 'inset 0 0 0 100px rgba(107, 31, 42, 0.45)' }
 const TURN_MS = 800 // one full turn of a board
@@ -165,17 +165,9 @@ export function Shelf({ update, position, myTurn, played, orientation }: {
       <p className="sub" aria-live="polite">{sub}</p>
       {items.length > 0 && (
         <div className="layer fav">
-          <h3 className="caps">Favourites</h3>
+          <h3 className="caps">Your best four</h3>
           <div className="minis">
-            {items.slice(0, 3).map((it, i) => <Slot key={i} slot={i} item={it} orientation={orientation} />)}
-          </div>
-        </div>
-      )}
-      {items.length > 3 && (
-        <div className="layer">
-          <h3 className="caps">Also worth a look</h3>
-          <div className="minis">
-            {items.slice(3).map((it, i) => <Slot key={i + 3} slot={i + 3} item={it} orientation={orientation} />)}
+            {items.map((it, i) => <Slot key={i} slot={i} item={it} orientation={orientation} />)}
           </div>
         </div>
       )}
