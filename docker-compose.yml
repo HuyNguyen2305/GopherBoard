@@ -1,0 +1,11 @@
+# Starts MongoDB for local development. The backend and frontend run on your
+# machine (see README.md) so you get fast reloads and easy debugging.
+services:
+  mongo:
+    image: mongo:8
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+volumes:
+  mongo-data:

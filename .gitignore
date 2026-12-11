@@ -1,0 +1,9 @@
+node_modules/
+dist/
+backend/bin/
+*.log
+.env
+graphify-out/
+.env.*
+tools/
+.superpowers/

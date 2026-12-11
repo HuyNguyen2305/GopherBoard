@@ -1,0 +1,45 @@
+# Progress
+
+Log each step as it starts and finishes. Every 3 finished steps, run the
+design review and code review skills and log the result under "Reviews".
+
+## Steps
+
+| # | Date | Step | Status |
+| --- | --- | --- | --- |
+| 1 | 2026-12-11 | Scaffold Go backend: Engine interface, Gin API, WebSocket hub | Done |
+| 2 | 2026-12-11 | Stockfish UCI process + worker pool; checkers rules + concurrent alpha-beta | Done |
+| 3 | 2026-12-11 | MongoDB/in-memory store, React + Vite frontend, CLAUDE.md/progress.md/memory.md, .claude/ | Done |
+| 4 | 2026-12-11 | First review round: code review + dead-code audit (ponytail); design review skipped, no skill assigned | Done |
+| 5 | 2026-12-11 | Clubhouse redesign: burgundy theme, 3-column game page (history, board, thinking shelf), click-to-select chess with legal-move dots, lobby, bundled fonts | Done |
+| 6 | 2026-12-11 | Thinking shelf stream: `engine.WithProgress`/`ReportProgress`, `Hub.PublishThinking`, Stockfish reports each scored reply, shelf shows best six in two layers | Done |
+
+## Reviews
+
+| After step | Date | Skill | Findings | Fixed |
+| --- | --- | --- | --- | --- |
+| 3 | 2026-12-11 | ponytail:ponytail-review, ponytail:ponytail-audit | 11 review + 7 audit findings. Must fix: half-stopped Stockfish returned to pool; game stuck after AI timeout / restart. | All fixed except: per-game lock map and memory store still grow (tiny); `ScoreMoves` kept exported. Design review NOT run (no skill assigned). |
+| 3 | 2026-12-11 | impeccable (critique, source only) | 12 findings, score 19/40: F1 keyboard access, F2 last-move highlight, F3 forced-capture signal, F4 dead-link hang (all P1); 4 P2/P3 groups. | F1-F4 fixed, plus F7 (num contrast, target shape) and F8 (aria-live). Not fixed: F5, F6, F9-F12. No browser check. |
+| 7 | 2026-12-11 | Redesign v2 (user rejected panels and plain buttons): game-box look from impeccable concept-seed (burgundy felt, gilt double rules, oak board, paper scorebook, shelf of game boxes); shelf now scores the HUMAN's moves (`engine.Advisor`, `Service.EnsureAdvice`); AI answers 1s after the human (`AI_DELAY_MS`) | Done |
+| 8 | 2026-12-11 | ponytail-review + ponytail-audit of step 8 | 1 bug (error-screen button used a `btn primary` class with no CSS). Dead: CSS `.sr`, `.discs`; `Candidate.depth` unused by the UI; `.superpowers/` mockups (git-ignored, Viking one is obsolete). No dead Go code, no dead tracked files. | Fixed the button (now `deal`). Dead items then removed on request (CSS, TS `depth`, `.superpowers/`). |
+| 8 | 2026-12-11 | Bigger boards (page columns 190 / 680 / 480); shelf boards now turn a full 360° to the newer board (WAAPI on each slot, face swapped edge-on, 70ms ripple) and keep the old list dimmed until the new one is fully scored (2.5s cap); lobby "Your opponent" Elo ruler (Stockfish `UCI_LimitStrength` + `UCI_Elo` 1320-3190, top = full strength) | Done. Backend: `engine.WithElo`, `Game.Elo`, `TestEloReachesTheEngine`. Not re-reviewed with ponytail/impeccable critique yet. |
+| 6 | 2026-12-11 | design skills (impeccable detect, ui-ux-pro-max, emil-design-eng, design-taste-frontend) + ponytail review of steps 5-6 | detect: 0 findings. Review: chess squares are not keyboard-focusable (pre-existing; checkers is); shelf is empty after a page reload mid-search; promotion is always a queen. | Not fixed (listed in Next up). Click-select, live shelf, checkers and 390px layout checked in headless Chrome. |
+
+## Verified so far
+
+- `go test -race ./...` passes (in the cloud sandbox, with Stockfish 16).
+- 2026-12-11 on Windows: `go vet` clean, `go test ./...` passes (no gcc here, so no `-race`); `npm run lint` and `npm run build` pass.
+- Frontend `npm run lint` and `npm run build` pass.
+- Played moves of both games through the UI and API; AI replies arrive over WebSocket.
+- Not yet verified: MongoDB store against a live database; build on this Windows machine.
+- `go.sum` and `package-lock.json` were not copied; run `go mod tidy` and `npm install` once.
+
+## Next up
+
+- Keyboard play for the chess board (react-chessboard squares are not focusable).
+- Promotion picker; checkers candidates on the shelf; resend the latest shelf to a late WebSocket subscriber.
+- Friends vs friends (seats and names) and more games on the shelf of games.
+- Run the first review round once the skills are installed.
+- Verify the build on this machine and with MongoDB.
+- Known gaps (see README): chess threefold repetition, checkers draw rule,
+  promotion picker, checkers transposition table / move ordering.
