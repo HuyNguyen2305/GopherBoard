@@ -74,10 +74,13 @@ func ReportProgress(ctx context.Context, c Candidate) {
 	}
 }
 
-// Stockfish's own strength scale (UCI_Elo). An Elo of 0 means full strength.
+// Stockfish's own strength scale (UCI_Elo); it cannot go below MinElo. An Elo
+// of 0 means full strength. LowestElo is the weakest the app offers: below
+// MinElo the AI is Stockfish's weakest setting plus random slips.
 const (
-	MinElo = 1320
-	MaxElo = 3190
+	LowestElo = 800
+	MinElo    = 1320
+	MaxElo    = 3190
 )
 
 type eloKey struct{}

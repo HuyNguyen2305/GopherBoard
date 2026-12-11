@@ -1,11 +1,13 @@
 import { Chess } from 'chess.js'
 import { useEffect, useMemo, useState } from 'react'
-import { api } from './api'
+import { api, type Color } from './api'
 import { CheckersBoard } from './CheckersBoard'
 import { ChessGame } from './ChessGame'
 import { Piece } from './Piece'
 import { Shell } from './Shell'
+import { type Captured, points } from './material'
 import { Shelf } from './Shelf'
+import { Taken } from './Taken'
 import { useGame } from './useGame'
 
 const statusText: Record<string, string> = {
@@ -19,11 +21,21 @@ export function GameView({ id, onExit }: { id: string; onExit: () => void }) {
   const [legal, setLegal] = useState<{ position: string; moves: string[] }>({ position: '', moves: [] })
 
   // Chess moves are stored as UCI; the history reads better in standard notation.
-  const names = useMemo(() => {
-    if (!game) return []
-    if (game.type !== 'chess') return game.moves.map((m) => m.move)
+  // Replaying them also tells what each side has taken (a promotion would fool a piece count).
+  const { names, taken } = useMemo(() => {
+    const taken: Record<Color, Captured> = { white: {}, black: {} }
+    if (!game) return { names: [], taken }
+    if (game.type !== 'chess') {
+      for (const m of game.moves) taken[m.by].m = (taken[m.by].m ?? 0) + m.move.split('x').length - 1
+      return { names: game.moves.map((m) => m.move), taken }
+    }
     const chess = new Chess()
-    return game.moves.map((m) => chess.move({ from: m.move.slice(0, 2), to: m.move.slice(2, 4), promotion: m.move[4] }).san)
+    const names = game.moves.map((m) => {
+      const mv = chess.move({ from: m.move.slice(0, 2), to: m.move.slice(2, 4), promotion: m.move[4] })
+      if (mv.captured) taken[m.by][mv.captured] = (taken[m.by][mv.captured] ?? 0) + 1
+      return mv.san
+    })
+    return { names, taken }
   }, [game])
 
   // Checkers needs the server's legal moves (mandatory captures, multi-jumps).
@@ -75,6 +87,15 @@ export function GameView({ id, onExit }: { id: string; onExit: () => void }) {
   const rows = Array.from({ length: Math.ceil(names.length / 2) }, (_, i) => names.slice(i * 2, i * 2 + 2))
   const myLast = game.moves.at(-1)?.by === humanColor ? lastMove : undefined
   const king = (c?: string) => (c === 'black' ? 'bK' : 'wK')
+  const other = (c: Color): Color => (c === 'white' ? 'black' : 'white')
+  const tray = (side: Color) => (
+    <Taken
+      game={game.type}
+      taken={taken[side]}
+      victim={other(side)}
+      lead={points(taken[side]) - points(taken[other(side)])}
+    />
+  )
 
   return (
     <Shell active={game.type}>
@@ -96,12 +117,13 @@ export function GameView({ id, onExit }: { id: string; onExit: () => void }) {
           <button className="leave" onClick={onExit}>← Leave the table</button>
         </div>
         <div className="center">
-          <div className="banner"><span className="caps">{game.type}</span></div>
-          <div className="seat"><Piece piece={king(ai?.color)} size={30} /><span className="who">The AI</span><span className="side-name">{ai?.color}{game.type === 'chess' && ` · ${game.elo ? `${game.elo} Elo` : 'full strength'}`}</span></div>
-          <p className="say" role="status">
-            {game.thinking && <span className="dotp" aria-hidden="true" />}
-            {status}
-          </p>
+          <div className="banner">
+            <p className="say" role="status">
+              {game.thinking && <span className="dotp" aria-hidden="true" />}
+              {status}
+            </p>
+          </div>
+          <div className="seat"><Piece piece={king(ai?.color)} size={30} /><span className="who">The AI</span><span className="side-name">{ai?.color}{game.type === 'chess' && ` · ${game.elo ? `${game.elo} Elo` : 'full strength'}`}</span>{ai && tray(ai.color)}</div>
           {error && <p className="error" role="alert">{error}</p>}
           <div className="board-frame">
             {game.type === 'chess' ? (
@@ -118,7 +140,7 @@ export function GameView({ id, onExit }: { id: string; onExit: () => void }) {
               />
             )}
           </div>
-          <div className="seat"><Piece piece={king(humanColor)} size={30} /><span className="who">You</span><span className="side-name">{humanColor}</span></div>
+          <div className="seat"><Piece piece={king(humanColor)} size={30} /><span className="who">You</span><span className="side-name">{humanColor}</span>{tray(humanColor)}</div>
         </div>
         {game.type === 'chess' ? (
           <Shelf update={thinking} position={game.position} myTurn={myTurn} played={myLast} orientation={humanColor} />

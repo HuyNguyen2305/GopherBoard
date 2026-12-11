@@ -41,7 +41,10 @@ dated. Build steps and file layout live in CLAUDE.md, not here.
 - The shelf shows the HUMAN's options: `Service.EnsureAdvice` scores every legal move of the human's position in parallel (cancelled when they move, replayed to late WebSocket clients via `LatestThinking`). The AI search budget is 1s and it answers 1s after the human (`AI_TIMEOUT_MS`, `AI_DELAY_MS`).
 - Look v2: "game box" world (impeccable concept-seed direction 4): burgundy felt, gilt double rules, oak board, paper scorebook; leader option largest on the shelf. Do not go back to panels and plain buttons.
 - AI strength: chess games carry `Game.Elo` (0 = full). Elo > 0 makes `BestMove` run ONE Stockfish search with `UCI_LimitStrength`/`UCI_Elo` (carried by `engine.WithElo` on the ctx); full strength keeps the parallel per-move scoring. Every `Process.Search` sets its own strength, because pool processes are shared with the human's shelf scoring. Stockfish's Elo scale is its own, not a human rating.
+- Elo below 1320 (Stockfish's floor, down to 800): weakest setting plus a random legal move with chance `blunderChance` (0 at 1320, 0.6 at 800), a straight-line guess, not calibrated.
 - Shelf boards: each slot turns 360° (WAAPI) to the newer board; the old list stays, dimmed, until the new one is fully scored. Don't go back to remounting boards.
+- Captured pieces come from replaying the moves with chess.js (`mv.captured`), never from counting pieces in the FEN: a promotion would look like a capture. Values P1 N3 B3 R5 Q9; checkers counts jumps (`x` in the move) at 1 point, men and kings not told apart.
+- Game page columns are `1fr | 640px | 1fr` so the board stays on the centre line; the scorebook hugs it from the left, the shelf from the right.
 - Vite's file watcher on this machine sometimes misses edits: if the page shows old UI, `touch` the file.
 - Python edits on Windows: open with `newline=''` (frontend files are CRLF) and run `gofmt -w` after writing Go files.
 - This machine has no gcc, so `go test -race` can't run here.

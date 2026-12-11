@@ -3,6 +3,7 @@ package stockfish
 import (
 	"context"
 	"errors"
+	"math/rand/v2"
 	"sort"
 
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine"
@@ -44,7 +45,12 @@ func (e *Engine) BestMove(ctx context.Context, fen string) (engine.SearchResult,
 		// A weaker AI is one search with Stockfish's own strength limit: it
 		// picks a human-like slip among its best few moves, which scoring
 		// every move separately and taking the top one could never do.
-		r, err := e.Pool.Search(ctx, SearchParams{FEN: fen, Depth: e.Depth, Elo: elo})
+		if rand.Float64() < blunderChance(elo) {
+			if moves, err := chessrules.LegalMoves(fen); err == nil && len(moves) > 0 {
+				return engine.SearchResult{Move: moves[rand.IntN(len(moves))]}, nil
+			}
+		}
+		r, err := e.Pool.Search(ctx, SearchParams{FEN: fen, Depth: e.Depth, Elo: max(elo, engine.MinElo)})
 		if err != nil {
 			return engine.SearchResult{}, err
 		}
@@ -56,6 +62,19 @@ func (e *Engine) BestMove(ctx context.Context, fen string) (engine.SearchResult,
 	}
 	best := scores[0]
 	return engine.SearchResult{Move: best.Move, Score: best.Score, Depth: best.Depth, Nodes: best.Nodes}, nil
+}
+
+// blunderChance is how often a game below Stockfish's own floor (MinElo) plays
+// a random legal move instead of its search: 0 at MinElo, blunderMax at
+// LowestElo. shortcut: a straight line, not calibrated against real ratings;
+// tune blunderMax if 800 plays too strongly or too wildly.
+const blunderMax = 0.6
+
+func blunderChance(elo int) float64 {
+	if elo >= engine.MinElo {
+		return 0
+	}
+	return blunderMax * float64(engine.MinElo-max(elo, engine.LowestElo)) / float64(engine.MinElo-engine.LowestElo)
 }
 
 // Advise scores every legal move of fen in parallel, reporting each through
