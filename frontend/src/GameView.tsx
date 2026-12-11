@@ -1,0 +1,134 @@
+import { Chess } from 'chess.js'
+import { useEffect, useMemo, useState } from 'react'
+import { api } from './api'
+import { CheckersBoard } from './CheckersBoard'
+import { ChessGame } from './ChessGame'
+import { Piece } from './Piece'
+import { Shell } from './Shell'
+import { Shelf } from './Shelf'
+import { useGame } from './useGame'
+
+const statusText: Record<string, string> = {
+  white_won: 'White wins',
+  black_won: 'Black wins',
+  draw: 'Draw',
+}
+
+export function GameView({ id, onExit }: { id: string; onExit: () => void }) {
+  const { game, error, thinking, play, humanColor, myTurn } = useGame(id)
+  const [legal, setLegal] = useState<{ position: string; moves: string[] }>({ position: '', moves: [] })
+
+  // Chess moves are stored as UCI; the history reads better in standard notation.
+  const names = useMemo(() => {
+    if (!game) return []
+    if (game.type !== 'chess') return game.moves.map((m) => m.move)
+    const chess = new Chess()
+    return game.moves.map((m) => chess.move({ from: m.move.slice(0, 2), to: m.move.slice(2, 4), promotion: m.move[4] }).san)
+  }, [game])
+
+  // Checkers needs the server's legal moves (mandatory captures, multi-jumps).
+  const position = game?.position
+  const needLegal = game?.type === 'checkers' && myTurn
+  useEffect(() => {
+    if (!needLegal || !position) return
+    let cancelled = false
+    api
+      .legalMoves(id)
+      .then((r) => !cancelled && setLegal({ position, moves: r.moves }))
+      .catch(() => {}) // board stays unclickable; the next position retries
+    return () => {
+      cancelled = true
+    }
+  }, [id, position, needLegal])
+
+  if (!game) {
+    if (!error) return <Shell><p className="note" role="status" style={{ padding: '2rem' }}>Connecting…</p></Shell>
+    return (
+      <Shell>
+        <main className="lobby">
+          <div className="intro">
+            <h1>Couldn’t open this game</h1>
+            <p className="error">{error}. If the server restarted, its games are gone.</p>
+          </div>
+          <button className="deal" onClick={onExit}>Start a new game</button>
+        </main>
+      </Shell>
+    )
+  }
+
+  // Checkers has forced captures: tell the player instead of ignoring clicks.
+  const mustCapture =
+    myTurn && legal.position === game.position && legal.moves.length > 0 && legal.moves.every((m) => m.includes('x'))
+  const status =
+    game.status !== 'ongoing'
+      ? statusText[game.status]
+      : game.thinking
+        ? 'The AI is thinking…'
+        : myTurn
+          ? mustCapture
+            ? 'Your move: you must capture.'
+            : 'Your move.'
+          : `${game.turn} to move`
+
+  const lastMove = game.moves.at(-1)?.move
+  const ai = game.players.find((p) => p.isAI)
+  const rows = Array.from({ length: Math.ceil(names.length / 2) }, (_, i) => names.slice(i * 2, i * 2 + 2))
+  const myLast = game.moves.at(-1)?.by === humanColor ? lastMove : undefined
+  const king = (c?: string) => (c === 'black' ? 'bK' : 'wK')
+
+  return (
+    <Shell active={game.type}>
+      <div className="page">
+        <div className="left">
+          <section className="score" aria-label="Scorebook">
+            <h2>Scorebook</h2>
+            <ol className="hist">
+              {rows.map((r, i) => (
+                <li key={i} className={i === rows.length - 1 ? 'now' : ''}>
+                  <i>{i + 1}.</i>
+                  <span>{r[0]}</span>
+                  <span>{r[1]}</span>
+                </li>
+              ))}
+              {rows.length === 0 && <li className="empty">No moves yet</li>}
+            </ol>
+          </section>
+          <button className="leave" onClick={onExit}>← Leave the table</button>
+        </div>
+        <div className="center">
+          <div className="banner"><span className="caps">{game.type}</span></div>
+          <div className="seat"><Piece piece={king(ai?.color)} size={30} /><span className="who">The AI</span><span className="side-name">{ai?.color}{game.type === 'chess' && ` · ${game.elo ? `${game.elo} Elo` : 'full strength'}`}</span></div>
+          <p className="say" role="status">
+            {game.thinking && <span className="dotp" aria-hidden="true" />}
+            {status}
+          </p>
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="board-frame">
+            {game.type === 'chess' ? (
+              <ChessGame key={game.position} fen={game.position} orientation={humanColor} canMove={myTurn} lastMove={lastMove} onMove={play} />
+            ) : (
+              <CheckersBoard
+                key={game.position}
+                position={game.position}
+                orientation={humanColor}
+                legalMoves={legal.position === game.position ? legal.moves : []}
+                canMove={myTurn}
+                lastMove={lastMove}
+                onMove={play}
+              />
+            )}
+          </div>
+          <div className="seat"><Piece piece={king(humanColor)} size={30} /><span className="who">You</span><span className="side-name">{humanColor}</span></div>
+        </div>
+        {game.type === 'chess' ? (
+          <Shelf update={thinking} position={game.position} myTurn={myTurn} played={myLast} orientation={humanColor} />
+        ) : (
+          <section className="options" aria-label="Your options">
+            <h2>Your options</h2>
+            <p className="sub">The shelf shows chess for now. Checkers is coming to it.</p>
+          </section>
+        )}
+      </div>
+    </Shell>
+  )
+}

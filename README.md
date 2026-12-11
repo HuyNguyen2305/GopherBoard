@@ -1,0 +1,115 @@
+# GopherBoard
+
+Play chess and checkers against an AI in the browser. The backend is Go, and
+the point of the project is practising Go concurrency: goroutines, channels,
+worker pools, `context` deadlines and the race detector.
+
+| Part | Tech |
+| --- | --- |
+| HTTP API | Go + [Gin](https://github.com/gin-gonic/gin) |
+| Live updates | WebSocket via [coder/websocket](https://github.com/coder/websocket) |
+| Chess rules | [notnil/chess](https://github.com/notnil/chess) |
+| Chess AI | Stockfish over UCI, pool of processes started with `os/exec` |
+| Checkers | Rules and alpha-beta search written by hand in Go |
+| Storage | MongoDB (one document per game), or in-memory if `MONGO_URI` is unset |
+| Frontend | React + TypeScript + Vite, react-chessboard + chess.js, CSS-grid checkers board |
+
+## Run it
+
+You need Go 1.26+, Node 20+, and Stockfish (`brew install stockfish`,
+`sudo apt install stockfish`, or a binary from stockfishchess.org). Docker is
+only needed for MongoDB.
+
+```sh
+make mongo       # optional: MongoDB in Docker. Skip it to use the in-memory store
+make backend     # Go API on :8080
+make frontend    # Vite on http://localhost:5173 (proxies /api to :8080)
+```
+
+Without MongoDB, run the backend with `cd backend && go run ./cmd/server`.
+If Stockfish is not on your `PATH`, set `STOCKFISH_PATH=/path/to/stockfish`.
+`make backend` also picks up `tools/stockfish/stockfish.exe` (git-ignored) when it exists.
+If port 8080 is taken, run the backend with `PORT=2305` and the frontend with
+`API_URL=http://localhost:2305 npm run dev`.
+Without Stockfish the server still starts; checkers works and the chess AI
+reports an error.
+
+### Settings (environment variables)
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PORT` | `8080` | HTTP port |
+| `BIND_ADDR` | `localhost` | Listen address (there is no login; set `0.0.0.0` only on a trusted network) |
+| `MONGO_URI` | empty | e.g. `mongodb://localhost:27017`. Empty = in-memory store |
+| `MONGO_DB` | `gopherboard` | Database name |
+| `STOCKFISH_PATH` | `stockfish` | Stockfish binary |
+| `STOCKFISH_POOL` | CPUs / 2 | Number of Stockfish processes |
+| `STOCKFISH_DEPTH` | `10` | Depth of each candidate-move search |
+| `CHECKERS_MAX_DEPTH` | `14` | Max iterative-deepening depth for checkers |
+| `AI_TIMEOUT_MS` | `1000` | Time the AI gets per move |
+| `AI_DELAY_MS` | `1000` | The AI never answers sooner than this after your move |
+| `MAX_CONCURRENT_AI` | CPUs | How many games can run an AI search at once |
+| `ALLOWED_ORIGINS` | `localhost:5173` | WebSocket origins (comma separated) |
+
+## API
+
+| Method | Path | Body | Notes |
+| --- | --- | --- | --- |
+| `POST` | `/api/games` | `{"type":"chess"\|"checkers","humanColor":"white"\|"black","elo":1320-3190}` | Creates a game vs the AI. `elo` is optional (chess only): Stockfish's own `UCI_Elo` scale; `0`, absent or `3190` means full strength |
+| `GET` | `/api/games` | | Latest 50 games |
+| `GET` | `/api/games/:id` | | One game |
+| `GET` | `/api/games/:id/legal-moves` | | Chess: UCI (`e2e4`). Checkers: `9-13`, `9x18x27` |
+| `POST` | `/api/games/:id/moves` | `{"move":"e2e4"}` | Human move. The AI replies in the background |
+| `GET` | `/api/games/:id/ws` | | WebSocket: full game state on every change |
+
+## Where the concurrency lives
+
+Read these in order:
+
+1. **`backend/internal/engine/engine.go`**: the `Engine` interface. Positions
+   are strings and boards are values, so engines are safe to call from many
+   goroutines without locks.
+2. **`backend/internal/engine/checkers/search.go`**: iterative deepening. At
+   each depth, one goroutine per root move, each with its *own copy* of the
+   board (`Board` is an array, so assignment copies it). Results come back over
+   a buffered channel. A shared `atomic.Int64` counts nodes. When the
+   `context` deadline hits, the half-finished depth is discarded and the last
+   complete answer is used.
+3. **`backend/internal/engine/stockfish/uci.go`**: one Stockfish process, one
+   reader goroutine turning stdout into a channel of lines, and `select` on that
+   channel plus `ctx.Done()`. On timeout it sends `stop` and drains to
+   `bestmove` so the process stays usable.
+4. **`backend/internal/engine/stockfish/pool.go`**: the worker pool is just a
+   buffered channel of `*Process`. Receive = borrow, send = return. Broken
+   processes are replaced.
+5. **`backend/internal/engine/stockfish/engine.go`**: fan-out/fan-in. One
+   goroutine per legal move asks the pool for `go depth N searchmoves <move>`;
+   the pool size caps real parallelism.
+6. **`backend/internal/game/service.go`**: a per-game mutex (`sync.Map` of
+   `*sync.Mutex`), a semaphore channel that caps concurrent AI searches across
+   all games, a `sync.WaitGroup` for graceful shutdown, and the "search without
+   the lock, re-check under the lock" pattern.
+7. **`backend/internal/game/hub.go`**: WebSocket fan-out where `Publish` never
+   blocks (slow clients just miss an intermediate state).
+
+Run `make race` often. `TestManyGamesConcurrently` starts 20 games at once.
+
+## Known gaps / next steps
+
+- Chess threefold repetition is not detected (only the FEN is stored). Replay
+  the `moves` array through notnil/chess to add it.
+- Checkers has no draw rule yet (e.g. 40 moves without a capture or a man move).
+- Promotion in the chess UI is always to a queen.
+- Human vs human games: the `players` array already supports it; the service
+  and UI only create human vs AI.
+- A single multi-threaded Stockfish search is stronger per CPU second than the
+  per-move fan-out. Try both and measure; it's a good exercise.
+- Transposition table and move ordering for the checkers search.
+
+## Tests
+
+```sh
+cd backend
+go test -race ./...
+STOCKFISH_PATH=$(which stockfish) go test -race ./internal/engine/stockfish/   # uses real Stockfish
+```

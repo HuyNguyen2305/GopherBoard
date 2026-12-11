@@ -1,0 +1,102 @@
+// Command server runs the chess + checkers backend.
+package main
+
+import (
+	"context"
+	"errors"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"runtime"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/HuyNguyen2305/GopherBoard/backend/internal/api"
+	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/checkers"
+	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/stockfish"
+	"github.com/HuyNguyen2305/GopherBoard/backend/internal/game"
+	"github.com/HuyNguyen2305/GopherBoard/backend/internal/store"
+)
+
+func env(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+func envInt(key string, def int) int {
+	if v, err := strconv.Atoi(os.Getenv(key)); err == nil {
+		return v
+	}
+	return def
+}
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// --- Storage -----------------------------------------------------------
+	var st store.Store = store.NewMemoryStore()
+	if uri := os.Getenv("MONGO_URI"); uri != "" {
+		cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		ms, err := store.NewMongoStore(cctx, uri, env("MONGO_DB", "gopherboard"))
+		cancel()
+		if err != nil {
+			log.Fatalf("mongo: %v", err)
+		}
+		defer ms.Close(context.Background())
+		st = ms
+		log.Printf("using MongoDB at %s", uri)
+	} else {
+		log.Printf("MONGO_URI not set: using in-memory store")
+	}
+
+	// --- Engines -----------------------------------------------------------
+	poolSize := max(1, envInt("STOCKFISH_POOL", runtime.NumCPU()/2))
+	chessEngine := &stockfish.Engine{Depth: envInt("STOCKFISH_DEPTH", 10)}
+	sctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	pool, err := stockfish.NewPool(sctx, env("STOCKFISH_PATH", "stockfish"), poolSize, 1, envInt("STOCKFISH_HASH_MB", 32))
+	cancel()
+	if err != nil {
+		log.Printf("WARNING: %v. Chess games will work but the AI cannot move.", err)
+	} else {
+		defer pool.Close()
+		chessEngine.Pool = pool
+		log.Printf("started %d stockfish processes", pool.Size())
+	}
+	checkersEngine := checkers.New(envInt("CHECKERS_MAX_DEPTH", 14))
+
+	svc := game.NewService(st, game.NewHub(), game.Config{
+		AITimeout:       time.Duration(envInt("AI_TIMEOUT_MS", 1000)) * time.Millisecond,
+		AIDelay:         time.Duration(envInt("AI_DELAY_MS", 1000)) * time.Millisecond,
+		MaxConcurrentAI: max(1, envInt("MAX_CONCURRENT_AI", runtime.NumCPU())),
+	}, chessEngine, checkersEngine)
+	if err := svc.Resume(ctx); err != nil {
+		log.Printf("resume interrupted games: %v", err)
+	}
+
+	// --- HTTP --------------------------------------------------------------
+	origins := strings.Split(env("ALLOWED_ORIGINS", "localhost:5173"), ",")
+	srv := &http.Server{
+		Addr:              env("BIND_ADDR", "localhost") + ":" + env("PORT", "8080"), // localhost: no login, so not open to the network
+		Handler:           api.NewRouter(svc, origins),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	go func() {
+		log.Printf("listening on %s", srv.Addr)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatal(err)
+		}
+	}()
+
+	<-ctx.Done()
+	log.Printf("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_ = srv.Shutdown(shutdownCtx)
+	svc.Wait() // let in-flight AI searches finish and save
+}
