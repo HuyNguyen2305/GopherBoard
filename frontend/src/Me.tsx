@@ -9,6 +9,8 @@ interface MeContext {
   go: string | null // a game the app should open now (a match was found, an invitation accepted)
   clearGo: () => void
   setGo: (id: string) => void
+  reopened: number // counts event-stream (re)connections: a searching lobby joins the queue again on each
+  noMatch: number // counts matches the server could not set up
 }
 
 const Ctx = createContext<MeContext | null>(null)
@@ -23,6 +25,8 @@ export function MeProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null)
   const [ready, setReady] = useState(false)
   const [go, setGo] = useState<string | null>(null)
+  const [reopened, setReopened] = useState(0)
+  const [noMatch, setNoMatch] = useState(0)
   const auth = useRef<HTMLDialogElement>(null)
   const friends = useRef<HTMLDialogElement>(null)
 
@@ -35,7 +39,10 @@ export function MeProvider({ children }: { children: ReactNode }) {
   const id = me?.id
   useEffect(() => {
     if (!id) return
-    return watchMe((e) => (e.type === 'match' ? setGo(e.gameId) : refresh()))
+    return watchMe(
+      (e) => (e.type === 'match' ? setGo(e.gameId) : e.type === 'nomatch' ? setNoMatch((n) => n + 1) : refresh()),
+      () => setReopened((n) => n + 1),
+    )
   }, [id, refresh])
 
   const onAuth = (m: Me) => {
@@ -53,11 +60,11 @@ export function MeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<MeContext>(
     () => ({
-      me, ready, go, setGo, clearGo: () => setGo(null),
+      me, ready, go, setGo, clearGo: () => setGo(null), reopened, noMatch,
       askSignIn: () => auth.current?.showModal(),
       openFriends: () => friends.current?.showModal(),
     }),
-    [me, ready, go],
+    [me, ready, go, reopened, noMatch],
   )
   return (
     <Ctx.Provider value={value}>

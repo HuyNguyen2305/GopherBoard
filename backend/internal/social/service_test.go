@@ -88,10 +88,10 @@ func TestFriendRequestsAndInvites(t *testing.T) {
 	if me, _ := s.Me(ctx, b.ID); len(me.Invites) != 1 {
 		t.Fatalf("invites: %+v", me.Invites)
 	}
-	if _, err := s.TakeInvite(ctx, b.ID, "g1"); err != nil {
+	if err := s.TakeInvite(ctx, b.ID, "g1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.TakeInvite(ctx, b.ID, "g1"); !errors.Is(err, ErrNoInvite) {
+	if err := s.TakeInvite(ctx, b.ID, "g1"); !errors.Is(err, ErrNoInvite) {
 		t.Fatalf("taking twice: %v", err)
 	}
 	if err := s.Unfriend(ctx, a.ID, b.ID); err != nil || s.AreFriends(ctx, b.ID, a.ID) {

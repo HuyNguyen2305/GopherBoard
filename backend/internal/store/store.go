@@ -102,16 +102,6 @@ func (g *Game) IsAI(c engine.Color) bool {
 // IsAITurn reports whether the side to move is the computer.
 func (g *Game) IsAITurn() bool { return g.IsAI(g.Turn) }
 
-// AIColor returns the color the AI plays, or "" if no AI is in the game.
-func (g *Game) AIColor() engine.Color {
-	for _, p := range g.Players {
-		if p.IsAI {
-			return p.Color
-		}
-	}
-	return ""
-}
-
 // Store is implemented by MongoStore and MemoryStore.
 type Store interface {
 	Create(ctx context.Context, g *Game) error

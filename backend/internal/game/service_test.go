@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -58,7 +59,7 @@ func TestManyGamesConcurrently(t *testing.T) {
 		}
 	}
 	s.Wait()
-	games, _ := s.List(ctx, 0)
+	games, _ := s.store.List(ctx, 0)
 	for _, g := range games {
 		if len(g.Moves) != 1 {
 			t.Fatalf("game %s has %d moves", g.ID, len(g.Moves))
@@ -310,5 +311,25 @@ func TestMatchedStrangersBothHoldTheirSeats(t *testing.T) {
 	}
 	if _, err := s.Move(context.Background(), g.ID, "", mover, "9-13"); err != nil && !errors.Is(err, engine.ErrIllegalMove) {
 		t.Fatalf("the player to move was refused: %v", err)
+	}
+}
+
+func TestTooManyInvitesForATwoSeatGame(t *testing.T) {
+	s := newTestService()
+	_, _, err := s.Create(context.Background(), CreateOpts{Type: engine.Checkers, Color: engine.White, HostName: "h",
+		Invite: []Guest{{UserID: "a", Name: "a"}, {UserID: "b", Name: "b"}}})
+	if !errors.Is(err, ErrTooManyGuests) {
+		t.Fatalf("want ErrTooManyGuests, got %v", err)
+	}
+}
+
+func TestFinishedGameLeavesNoLockBehind(t *testing.T) {
+	s := newTestService()
+	g := &store.Game{ID: "done", Status: engine.StatusOngoing}
+	s.locks.Store(g.ID, &sync.Mutex{})
+	g.Status = "white_won"
+	s.forgetIfOver(g)
+	if _, ok := s.locks.Load(g.ID); ok {
+		t.Fatal("lock kept for a finished game")
 	}
 }

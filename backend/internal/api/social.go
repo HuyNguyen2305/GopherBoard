@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"errors"
+	"log"
 	"net/http"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/game"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/matchmaker"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/social"
+	"github.com/HuyNguyen2305/GopherBoard/backend/internal/store"
 )
 
 const cookieName = "gb_session"
@@ -38,7 +41,9 @@ func (s *Server) needUser(c *gin.Context) string {
 
 func (s *Server) startSession(c *gin.Context, id string) {
 	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie(cookieName, s.soc.NewSession(id), 30*24*3600, "/", "", false, true) // HttpOnly: scripts cannot read it
+	// HttpOnly: scripts cannot read it. Secure whenever the request came in over HTTPS (directly or via a proxy).
+	secure := c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https"
+	c.SetCookie(cookieName, s.soc.NewSession(id), 30*24*3600, "/", "", secure, true)
 }
 
 type credentials struct {
@@ -193,23 +198,27 @@ func (s *Server) inviteRespond(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	inv, err := s.soc.TakeInvite(ctx, id, c.Param("gameId"))
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	if !req.Accept {
-		_, err = s.svc.Decline(ctx, inv.GameID, id)
+	gameID := c.Param("gameId")
+	// The seat is taken first, so a failure leaves the invitation to try again.
+	// A stale invitation (the game or its chair is gone) is cleared either way.
+	var g *store.Game
+	var err error
+	if req.Accept {
+		g, err = s.svc.Accept(ctx, gameID, id)
 	} else {
-		var g any
-		g, err = s.svc.Accept(ctx, inv.GameID, id)
-		if err == nil {
-			c.JSON(http.StatusOK, g)
-			return
+		_, err = s.svc.Decline(ctx, gameID, id)
+	}
+	if err == nil || errors.Is(err, game.ErrNoOpenSeat) || errors.Is(err, store.ErrNotFound) {
+		if terr := s.soc.TakeInvite(ctx, id, gameID); terr != nil && err == nil && !errors.Is(terr, social.ErrNoInvite) {
+			log.Printf("invite %s for %s: %v", gameID, id, terr)
 		}
 	}
 	if err != nil {
 		writeError(c, err)
+		return
+	}
+	if g != nil {
+		c.JSON(http.StatusOK, g)
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -248,11 +257,14 @@ func OnMatch(svc *game.Service, soc *social.Service) func(matchmaker.Pair) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		g, err := svc.CreateMatched(ctx, p.Game, game.Guest{UserID: p.A.UserID, Name: p.A.Name}, game.Guest{UserID: p.B.UserID, Name: p.B.Name})
+		ev := social.Event{Type: "nomatch"} // the players are out of the queue: tell them, or they would wait forever
 		if err != nil {
-			return
+			log.Printf("match for %s and %s: %v", p.A.Name, p.B.Name, err)
+		} else {
+			ev = social.Event{Type: "match", GameID: g.ID}
 		}
 		for _, e := range []matchmaker.Entry{p.A, p.B} {
-			soc.Notify(e.UserID, social.Event{Type: "match", GameID: g.ID})
+			soc.Notify(e.UserID, ev)
 		}
 	}
 }

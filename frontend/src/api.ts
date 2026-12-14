@@ -136,7 +136,7 @@ export interface Me {
   requests: Person[]
   invites: Invite[]
 }
-export type SocialEvent = { type: 'changed' } | { type: 'match'; gameId: string }
+export type SocialEvent = { type: 'changed' } | { type: 'nomatch' } | { type: 'match'; gameId: string }
 
 const post = (path: string, body?: unknown) =>
   request<void>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
@@ -155,13 +155,14 @@ export const social = {
 }
 
 /** Opens the signed-in user's event stream; reconnects after a drop. Returns a function that closes it. */
-export function watchMe(onEvent: (e: SocialEvent) => void): () => void {
+export function watchMe(onEvent: (e: SocialEvent) => void, onOpen: () => void): () => void {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws'
   let ws: WebSocket
   let stopped = false
   let retry: ReturnType<typeof setTimeout>
   const connect = () => {
     ws = new WebSocket(`${proto}://${location.host}/api/me/ws`)
+    ws.onopen = onOpen
     ws.onmessage = (e) => onEvent(JSON.parse(e.data))
     ws.onclose = () => {
       if (!stopped) retry = setTimeout(connect, 1500)
