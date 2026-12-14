@@ -1,16 +1,21 @@
-export type GameType = 'chess' | 'checkers'
+export type GameType = 'chess' | 'checkers' | 'parcheesi'
 export type Color = 'white' | 'black'
-export type Status = 'ongoing' | 'white_won' | 'black_won' | 'draw'
+/** Anyone who can sit at a table: chess and checkers use white/black, Parcheesi four colours. */
+export type Seat = Color | 'red' | 'blue' | 'yellow' | 'green'
+export type Status = 'ongoing' | 'draw' | `${Seat}_won`
 
 export interface Player {
   name: string
-  color: Color
+  color: Seat
   isAI: boolean
+  userId?: string // the account sitting here
+  open?: boolean // a chair kept for an invited friend who has not answered yet
+  declined?: boolean // the invited friend said no
 }
 
 export interface MoveRecord {
   move: string
-  by: Color
+  by: Seat
   score?: number
   at: string
 }
@@ -21,7 +26,7 @@ export interface Game {
   players: Player[]
   moves: MoveRecord[]
   position: string
-  turn: Color
+  turn: Seat
   status: Status
   elo?: number // the AI's strength; absent means full strength
   thinking: boolean
@@ -51,13 +56,38 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
+/** The seat this browser holds in a game: its colour and the secret that proves it. */
+export interface MySeat {
+  color: Seat
+  token: string
+}
+const seatKey = (id: string) => `gb:seat:${id}`
+export const getSeat = (id: string): MySeat | null => {
+  try {
+    return JSON.parse(localStorage.getItem(seatKey(id)) ?? 'null')
+  } catch {
+    return null
+  }
+}
+const saveSeat = (id: string, g: Seated) => localStorage.setItem(seatKey(id), JSON.stringify({ color: g.you, token: g.token }))
+
+/** What creating or joining returns: the game plus the seat the caller now holds. */
+export type Seated = Game & { token: string; you: Seat }
+
 export const api = {
-  createGame: (type: GameType, humanColor: Color, elo: number) =>
-    request<Game>('/games', { method: 'POST', body: JSON.stringify({ type, humanColor, elo }) }),
+  createGame: async (type: GameType, humanColor: Seat, elo: number, opponents = 0, invite: string[] = []) => {
+    const g = await request<Seated>('/games', { method: 'POST', body: JSON.stringify({ type, humanColor, elo, opponents, invite }) })
+    saveSeat(g.id, g)
+    return g
+  },
   getGame: (id: string) => request<Game>(`/games/${id}`),
   legalMoves: (id: string) => request<{ moves: string[] }>(`/games/${id}/legal-moves`),
   move: (id: string, move: string) =>
-    request<Game>(`/games/${id}/moves`, { method: 'POST', body: JSON.stringify({ move }) }),
+    request<Game>(`/games/${id}/moves`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': getSeat(id)?.token ?? '' },
+      body: JSON.stringify({ move }),
+    }),
 }
 
 /** Opens the game's WebSocket, calls onUpdate with every new state and
@@ -76,6 +106,65 @@ export function watchGame(id: string, onUpdate: (g: Game) => void, onThinking: (
     }
     ws.onclose = () => {
       if (!stopped) retry = setTimeout(connect, 1000)
+    }
+  }
+  connect()
+  return () => {
+    stopped = true
+    clearTimeout(retry)
+    ws.close()
+  }
+}
+
+// ---- accounts, friends, invitations, matchmaking ----
+
+export interface Person {
+  id: string
+  username: string
+  online: boolean
+}
+export interface Invite {
+  gameId: string
+  type: GameType
+  fromId: string
+  fromName: string
+}
+export interface Me {
+  id: string
+  username: string
+  friends: Person[]
+  requests: Person[]
+  invites: Invite[]
+}
+export type SocialEvent = { type: 'changed' } | { type: 'match'; gameId: string }
+
+const post = (path: string, body?: unknown) =>
+  request<void>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
+
+export const social = {
+  me: () => request<Me>('/me'),
+  register: (username: string, password: string) => request<Me>('/auth/register', { method: 'POST', body: JSON.stringify({ username, password }) }),
+  login: (username: string, password: string) => request<Me>('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }),
+  logout: () => post('/auth/logout'),
+  requestFriend: (username: string) => post('/friends/request', { username }),
+  respondFriend: (userId: string, accept: boolean) => post('/friends/respond', { userId, accept }),
+  unfriend: (id: string) => request<void>(`/friends/${id}`, { method: 'DELETE' }),
+  respondInvite: (gameId: string, accept: boolean) => request<Game | undefined>(`/invites/${gameId}/respond`, { method: 'POST', body: JSON.stringify({ accept }) }),
+  joinQueue: (game: GameType) => post('/queue', { game }),
+  leaveQueue: () => request<void>('/queue', { method: 'DELETE' }),
+}
+
+/** Opens the signed-in user's event stream; reconnects after a drop. Returns a function that closes it. */
+export function watchMe(onEvent: (e: SocialEvent) => void): () => void {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+  let ws: WebSocket
+  let stopped = false
+  let retry: ReturnType<typeof setTimeout>
+  const connect = () => {
+    ws = new WebSocket(`${proto}://${location.host}/api/me/ws`)
+    ws.onmessage = (e) => onEvent(JSON.parse(e.data))
+    ws.onclose = () => {
+      if (!stopped) retry = setTimeout(connect, 1500)
     }
   }
   connect()

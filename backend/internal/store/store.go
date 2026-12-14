@@ -15,9 +15,14 @@ var ErrNotFound = errors.New("game not found")
 
 // Player is one side of a game.
 type Player struct {
-	Name  string       `bson:"name" json:"name"`
-	Color engine.Color `bson:"color" json:"color"`
-	IsAI  bool         `bson:"isAI" json:"isAI"`
+	Name     string       `bson:"name" json:"name"`
+	Color    engine.Color `bson:"color" json:"color"`
+	IsAI     bool         `bson:"isAI" json:"isAI"`
+	UserID   string       `bson:"userId,omitempty" json:"userId,omitempty"`     // the account sitting here, if any
+	Open     bool         `bson:"open,omitempty" json:"open,omitempty"`         // a chair kept for an invited friend who has not accepted yet
+	Invited  string       `bson:"invited,omitempty" json:"invited,omitempty"`   // the user id the chair is kept for
+	Declined bool         `bson:"declined,omitempty" json:"declined,omitempty"` // the invited friend said no
+	Token    string       `bson:"token,omitempty" json:"-"`                     // the seat's secret; never sent to browsers
 }
 
 // MoveRecord is one entry of the moves array.
@@ -52,6 +57,50 @@ func (g *Game) Clone() *Game {
 	c.Moves = slices.Clone(g.Moves)
 	return &c
 }
+
+// HasOpenSeat reports whether the game is still waiting for a friend to join.
+func (g *Game) HasOpenSeat() bool {
+	for _, p := range g.Players {
+		if p.Open {
+			return true
+		}
+	}
+	return false
+}
+
+// HasDeclined reports whether an invited friend turned the invitation down.
+func (g *Game) HasDeclined() bool {
+	for _, p := range g.Players {
+		if p.Declined {
+			return true
+		}
+	}
+	return false
+}
+
+// Humans counts the seats held by people (joined or still open).
+func (g *Game) Humans() int {
+	n := 0
+	for _, p := range g.Players {
+		if !p.IsAI {
+			n++
+		}
+	}
+	return n
+}
+
+// IsAI reports whether the player with colour c is the computer.
+func (g *Game) IsAI(c engine.Color) bool {
+	for _, p := range g.Players {
+		if p.Color == c {
+			return p.IsAI
+		}
+	}
+	return false
+}
+
+// IsAITurn reports whether the side to move is the computer.
+func (g *Game) IsAITurn() bool { return g.IsAI(g.Turn) }
 
 // AIColor returns the color the AI plays, or "" if no AI is in the game.
 func (g *Game) AIColor() engine.Color {

@@ -1,5 +1,8 @@
-import { useState } from 'react'
-import { api, type Color, type GameType } from './api'
+import { useEffect, useState } from 'react'
+import { api, social, type GameType, type Seat } from './api'
+import { useMe } from './Me'
+import { HorseIcon } from './ParcheesiGame'
+import { SEATS } from './parcheesi'
 import { GameView } from './GameView'
 import { Piece } from './Piece'
 import { Shell } from './Shell'
@@ -22,7 +25,12 @@ const describe = (elo: number) => (elo >= MAX_ELO ? 'full strength, no mercy' : 
 export default function App() {
   const [gameId, setGameId] = useState<string | null>(() => new URLSearchParams(location.search).get('game'))
   const [type, setType] = useState<GameType>('chess')
-  const [color, setColor] = useState<Color>('white')
+  const [color, setColor] = useState<Seat>('white')
+  const [opponents, setOpponents] = useState(1)
+  const [mode, setMode] = useState<'ai' | 'friends' | 'match'>('ai') // who sits across the board
+  const [invite, setInvite] = useState<string[]>([]) // friends picked to invite
+  const [searching, setSearching] = useState(false)
+  const { me, go, clearGo, askSignIn, openFriends } = useMe()
   const [elo, setElo] = useState(1800)
   const [error, setError] = useState<string | null>(null)
 
@@ -31,10 +39,80 @@ export default function App() {
     history.replaceState(null, '', id ? `?game=${id}` : location.pathname)
   }
 
-  if (gameId) return <GameView id={gameId} onExit={() => open(null)} />
+  const pick = (t: GameType) => { choose(t); open(null) }
+
+  // A match was found, or an invitation accepted: sit down at that game.
+  useEffect(() => {
+    if (go) {
+      setSearching(false)
+      open(go)
+      clearGo()
+    }
+  }, [go]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Parcheesi seats four colours, the others two: keep the chosen colour valid for the game.
+  const choose = (t: GameType) => {
+    setType(t)
+    setInvite([])
+    if (t === 'parcheesi') setMode((m) => (m === 'match' ? 'ai' : m)) // strangers are matched for two-player games only
+    setColor((c) => (t === 'parcheesi' ? (SEATS.includes(c) ? c : 'red') : SEATS.includes(c) ? 'white' : c))
+  }
+
+  const limit = type === 'parcheesi' ? 3 : 1
+  const toggle = (id: string) =>
+    setInvite((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : limit === 1 ? [id] : [...cur, id].slice(0, limit)))
+  const picker = (
+    <fieldset className="invite">
+      <legend className="caps">Invite {limit === 1 ? 'a friend' : 'up to 3 friends'}</legend>
+      {!me ? (
+        <p className="note">Friends play on accounts. <button type="button" className="linkish" onClick={askSignIn}>Sign in</button> to invite them.</p>
+      ) : me.friends.length === 0 ? (
+        <p className="note">You have no friends yet. <button type="button" className="linkish" onClick={openFriends}>Add some</button>.</p>
+      ) : (
+        <div className="friendchips">
+          {me.friends.map((f) => (
+            <button type="button" key={f.id} className={`chip${invite.includes(f.id) ? ' on' : ''}`} aria-pressed={invite.includes(f.id)} onClick={() => toggle(f.id)}>
+              <span className={`dot${f.online ? ' on' : ''}`} aria-hidden="true" />{f.username}
+            </button>
+          ))}
+        </div>
+      )}
+    </fieldset>
+  )
+  const colourPicker = (
+    <fieldset>
+      <legend className="caps">You play</legend>
+      <div className="sides">
+        {(['white', 'black'] as const).map((c) => (
+          <label className="side" key={c}>
+            <input type="radio" name="color" checked={color === c} onChange={() => setColor(c)} />
+            <span className="puck"><Piece piece={c === 'white' ? 'wK' : 'bK'} size={46} /></span>
+            <span className="n">{c === 'white' ? (type === 'chess' ? 'White, moves first' : 'White') : type === 'checkers' ? 'Black, moves first' : 'Black'}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+
+  if (gameId) return <GameView id={gameId} onExit={() => open(null)} onPick={pick} />
+
+  if (searching) {
+    return (
+      <Shell active={type} onHome={() => open(null)} onPick={pick}>
+        <main className="lobby waiting">
+          <div className="intro">
+            <h1>Looking for an opponent.</h1>
+            <p>Stay on this page. As soon as another player is looking for a game of {type}, you will both be sat down.</p>
+          </div>
+          <p className="say"><span className="dotp" aria-hidden="true" />Searching…</p>
+          <button className="leave" onClick={() => { social.leaveQueue().catch(() => {}); setSearching(false) }}>← Stop looking</button>
+        </main>
+      </Shell>
+    )
+  }
 
   return (
-    <Shell>
+    <Shell active={type} onHome={() => open(null)} onPick={pick}>
       <main className="lobby">
         <div className="intro">
           <h1>Pull up a chair.</h1>
@@ -44,7 +122,14 @@ export default function App() {
           onSubmit={async (e) => {
             e.preventDefault()
             try {
-              open((await api.createGame(type, color, type === 'chess' && elo < MAX_ELO ? elo : 0)).id)
+              if (mode !== 'ai' && !me) return askSignIn()
+              if (mode === 'match') {
+                await social.joinQueue(type)
+                return setSearching(true)
+              }
+              if (mode === 'friends' && invite.length === 0) return setError('Pick a friend to invite.')
+              const strength = type === 'chess' && mode === 'ai' && elo < MAX_ELO ? elo : 0
+              open((await api.createGame(type, color, strength, type === 'parcheesi' && mode === 'ai' ? opponents : 0, mode === 'friends' ? invite : [])).id)
             } catch (err) {
               setError((err as Error).message)
             }
@@ -54,7 +139,7 @@ export default function App() {
             <legend className="caps">The shelf</legend>
             <div className="shelf-row">
               <label className="box">
-                <input type="radio" name="game" checked={type === 'chess'} onChange={() => setType('chess')} />
+                <input type="radio" name="game" checked={type === 'chess'} onChange={() => choose('chess')} />
                 <span className="cover">
                   <span className="art"><Piece piece="wN" size={92} /></span>
                   <b>Chess</b>
@@ -62,11 +147,21 @@ export default function App() {
                 </span>
               </label>
               <label className="box">
-                <input type="radio" name="game" checked={type === 'checkers'} onChange={() => setType('checkers')} />
+                <input type="radio" name="game" checked={type === 'checkers'} onChange={() => choose('checkers')} />
                 <span className="cover">
                   <span className="art" aria-hidden="true"><span className="disc b" /><span className="disc w" /></span>
                   <b>Checkers</b>
                   <i>Go minimax</i>
+                </span>
+              </label>
+              <label className="box">
+                <input type="radio" name="game" checked={type === 'parcheesi'} onChange={() => choose('parcheesi')} />
+                <span className="cover">
+                  <span className="art" aria-hidden="true">
+                    <span className="quad">{SEATS.map((c) => <HorseIcon key={c} colour={c} size={44} />)}</span>
+                  </span>
+                  <b>Parcheesi</b>
+                  <i>two to four players</i>
                 </span>
               </label>
               <div className="box soon">
@@ -75,7 +170,51 @@ export default function App() {
             </div>
             <div className="plank" aria-hidden="true" />
           </fieldset>
+          <div className="mode">
+            <div className="seg" role="radiogroup" aria-label="Who plays against you">
+              <button type="button" role="radio" aria-checked={mode === 'ai'} className={mode === 'ai' ? 'on' : ''} onClick={() => setMode('ai')}>Against the AI</button>
+              <button type="button" role="radio" aria-checked={mode === 'friends'} className={mode === 'friends' ? 'on' : ''} onClick={() => setMode('friends')}>With friends</button>
+              {type !== 'parcheesi' && (
+                <button type="button" role="radio" aria-checked={mode === 'match'} className={mode === 'match' ? 'on' : ''} onClick={() => setMode('match')}>Find a match</button>
+              )}
+            </div>
+          </div>
           <div className="row">
+          {mode === 'friends' ? (
+            <>
+              {type !== 'parcheesi' && colourPicker}
+              {picker}
+            </>
+          ) : mode === 'match' ? (
+            <p className="matchnote">You will be paired with the next player looking for a game of {type}. Colours are drawn at random.</p>
+          ) : type === 'parcheesi' ? (
+            <>
+              <fieldset>
+                <legend className="caps">You play</legend>
+                <div className="sides tight">
+                  {SEATS.map((c) => (
+                    <label className="side" key={c}>
+                      <input type="radio" name="color" checked={color === c} onChange={() => setColor(c)} />
+                      <span className="puck"><HorseIcon colour={c} size={48} /></span>
+                      <span className="n">{c[0].toUpperCase() + c.slice(1)}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend className="caps">Against</legend>
+                <div className="sides tight">
+                  {[1, 2, 3].map((n) => (
+                    <label className="side" key={n}>
+                      <input type="radio" name="opponents" checked={opponents === n} onChange={() => setOpponents(n)} />
+                      <span className="puck"><b className="count">{n}</b></span>
+                      <span className="n">{n === 1 ? 'one AI' : `${n} AIs`}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </>
+          ) : (
           <fieldset>
             <legend className="caps">You play</legend>
             <div className="sides">
@@ -91,7 +230,8 @@ export default function App() {
               </label>
             </div>
           </fieldset>
-          {type === 'chess' && (
+          )}
+          {type === 'chess' && mode === 'ai' && (
             <fieldset className="dial">
               <legend className="caps">Your opponent</legend>
               <p className="reading">
@@ -112,7 +252,7 @@ export default function App() {
               <p className="ends" aria-hidden="true"><span>{MIN_ELO}</span><span>Stockfish’s scale from 1320</span><span>{MAX_ELO}</span></p>
             </fieldset>
           )}
-          <button className="deal" type="submit">Deal me in</button>
+          <button className="deal" type="submit">{mode === 'friends' ? 'Send invitations' : mode === 'match' ? 'Find me a match' : 'Deal me in'}</button>
           </div>
           {error && <p className="error" role="alert">{error}</p>}
         </form>

@@ -34,6 +34,9 @@ func NewMongoStore(ctx context.Context, uri, dbName string) (*MongoStore, error)
 	return &MongoStore{client: client, games: games}, nil
 }
 
+// Database lets other stores (accounts) share the connection.
+func (s *MongoStore) Database() *mongo.Database { return s.games.Database() }
+
 func (s *MongoStore) Close(ctx context.Context) error { return s.client.Disconnect(ctx) }
 
 func (s *MongoStore) Create(ctx context.Context, g *Game) error {

@@ -1,0 +1,71 @@
+import { useRef } from 'react'
+import type { GameType } from './api'
+
+const rules: Record<GameType, { title: string; how: string[]; rules: string[] }> = {
+  chess: {
+    title: 'Chess',
+    how: [
+      'Click one of your pieces: dots show where it can go, rings show captures. Click the square to move. You can also drag.',
+      'The four small boards beside the board are your best moves, scored live. Switch them off with the Recommended moves toggle.',
+    ],
+    rules: [
+      'White moves first. Win by checkmate: the enemy king is attacked and has no escape.',
+      'Bishops go diagonally, rooks in straight lines, queens both. Knights jump in an L. Kings step one square.',
+      'Pawns step forward one square (two from their start) and capture diagonally. A pawn reaching the last row becomes a queen here.',
+      'Castling and en passant are allowed. Threefold repetition is not detected here.',
+    ],
+  },
+  checkers: {
+    title: 'Checkers',
+    how: [
+      'Click a piece, then a highlighted square. When a capture is available you must take it, and the board will say so.',
+      'A jump over several pieces is played as one move.',
+    ],
+    rules: [
+      'English draughts on an 8×8 board. Black is on top and moves first.',
+      'Men move one square diagonally forward onto an empty dark square.',
+      'Jump over an enemy piece next to you onto the empty square behind it to capture it. Captures are compulsory, and you keep jumping if you can.',
+      'A man that reaches the far row becomes a king (its move ends there). Kings move and capture both ways, one square at a time.',
+      'You win when the enemy has no pieces or no legal move.',
+    ],
+  },
+  parcheesi: {
+    title: 'Parcheesi',
+    how: [
+      'On your turn press Roll the dice. Pick a die (when there is more than one), then click a glowing horse to move it.',
+      'The first horse out of the ranch comes out by itself. A roll with no move passes by itself.',
+    ],
+    rules: [
+      'Bring all four horses round the board and into the middle. Each die is played on its own, one horse per die.',
+      'A 5, or two dice that add up to 5, brings a horse out of the ranch onto your coloured entry square.',
+      'Land exactly on a lone horse of another colour and it goes back to its ranch. You get a free 20 to play.',
+      'Horseshoe squares are safe: you cannot send a horse home there. Two of your horses on one square make a blockade that nobody can pass.',
+      'Getting home needs an exact count and pays a free 10. Doubles let you roll again (with every horse out, play the tops and the bottoms of the dice). A third double in a row sends your furthest horse back.',
+      'The first player with all four horses home wins.',
+    ],
+  },
+}
+
+/** A button that opens the rules of one game in a modal window. */
+export function RulesButton({ game }: { game: GameType }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const r = rules[game]
+  return (
+    <>
+      <button className="howto" onClick={() => ref.current?.showModal()}>How to play</button>
+      <dialog
+        ref={ref}
+        className="rules-sheet"
+        aria-labelledby="rules-title"
+        onClick={(e) => e.target === ref.current && ref.current.close()} // a click on the backdrop
+      >
+        <h2 id="rules-title">{r.title}</h2>
+        <h3 className="caps">Playing it here</h3>
+        <ul>{r.how.map((t) => <li key={t}>{t}</li>)}</ul>
+        <h3 className="caps">The rules</h3>
+        <ul>{r.rules.map((t) => <li key={t}>{t}</li>)}</ul>
+        <form method="dialog"><button className="deal" autoFocus>Got it</button></form>
+      </dialog>
+    </>
+  )
+}

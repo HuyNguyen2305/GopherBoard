@@ -13,6 +13,8 @@ design review and code review skills and log the result under "Reviews".
 | 4 | 2026-12-11 | First review round: code review + dead-code audit (ponytail); design review skipped, no skill assigned | Done |
 | 5 | 2026-12-11 | Clubhouse redesign: burgundy theme, 3-column game page (history, board, thinking shelf), click-to-select chess with legal-move dots, lobby, bundled fonts | Done |
 | 6 | 2026-12-11 | Thinking shelf stream: `engine.WithProgress`/`ReportProgress`, `Hub.PublishThinking`, Stockfish reports each scored reply, shelf shows best six in two layers | Done |
+| 10 | 2026-12-14 | Shelf toggle for recommended moves (saved in localStorage); working top bar (logo to lobby, game tabs); Parcheesi for 2-4 seats (1 human + 1-3 AIs, one colour each): `engine/parcheesi` (rules after the Northwestern spec, dice carried in the position), multi-seat service (`IsAITurn`, AI chains), SVG board, dice, lobby colour and opponent pickers | Done. `go vet` + `go test ./...` pass (no `-race`: no gcc here); lint and build pass; board checked in headless Chrome at 1440 and 390. Redesign pass: horse pieces, ranch/fence/horseshoe board, right column is now a dice tray with Roll button and whose turn, first move out of the ranch automatic, no-move rolls pass themselves; roll, auto-entry and second-move pick driven in real Chrome over CDP. Winning screen not exercised. Design skills loaded; no formal review round yet. |
+| 11 | 2026-12-14 | Multiplayer v2: accounts (username + password), friend requests, invitations in the header, per-user WebSocket events, stranger matchmaking for chess/checkers (goroutine + channels), per-seat move authority by token or account, "How to play" popups | Done. `go vet` + `go test ./...` pass (no `-race`: no gcc); two real Chrome profiles did sign-up, friend request, accept, invite, accept, a played move, and matchmaking of two strangers. Not done: login rate limiting, password reset, rematch, spectators list, Parcheesi matchmaking, reconnect UX, `-race`. Review checkpoint still owed (two steps behind). |
 
 ## Reviews
 
@@ -39,8 +41,9 @@ design review and code review skills and log the result under "Reviews".
 
 - Keyboard play for the chess board (react-chessboard squares are not focusable).
 - Promotion picker; checkers candidates on the shelf; resend the latest shelf to a late WebSocket subscriber.
+- Parcheesi: shelf of options for the human, a stronger AI (it is a 1-move heuristic), pawn click path and win screen checked in a browser, `-race` run.
 - Friends vs friends (seats and names) and more games on the shelf of games.
 - Run the first review round once the skills are installed.
-- Verify the build on this machine and with MongoDB.
+- Connect MongoDB (planned, see the Database plan in memory.md): run the existing Mongo stores for games and users against a live database, then make the social writes atomic.
 - Known gaps (see README): chess threefold repetition, checkers draw rule,
   promotion picker, checkers transposition table / move ordering.
