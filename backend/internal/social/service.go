@@ -259,25 +259,24 @@ func (s *Service) AddInvite(ctx context.Context, to string, inv Invite) error {
 	return nil
 }
 
-// TakeInvite removes and returns the invitation to a game.
-func (s *Service) TakeInvite(ctx context.Context, to, gameID string) (Invite, error) {
+// TakeInvite removes the invitation to a game from a user's list.
+func (s *Service) TakeInvite(ctx context.Context, to, gameID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	u, err := s.store.ByID(ctx, to)
 	if err != nil {
-		return Invite{}, err
+		return err
 	}
 	i := slices.IndexFunc(u.Invites, func(i Invite) bool { return i.GameID == gameID })
 	if i < 0 {
-		return Invite{}, ErrNoInvite
+		return ErrNoInvite
 	}
-	inv := u.Invites[i]
 	u.Invites = slices.Delete(u.Invites, i, i+1)
 	if err := s.store.Update(ctx, u); err != nil {
-		return Invite{}, err
+		return err
 	}
 	s.Notify(to, Event{Type: "changed"})
-	return inv, nil
+	return nil
 }
 
 // ---- event streams: one per open browser tab ----

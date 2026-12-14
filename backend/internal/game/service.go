@@ -22,12 +22,13 @@ import (
 )
 
 var (
-	ErrUnknownType = errors.New("unknown game type")
-	ErrNotYourTurn = errors.New("not your turn")
-	ErrGameOver    = errors.New("game is over")
-	ErrForbidden   = errors.New("this seat is not yours")
-	ErrWaiting     = errors.New("waiting for friends to join")
-	ErrNoOpenSeat  = errors.New("no seat is open")
+	ErrUnknownType   = errors.New("unknown game type")
+	ErrNotYourTurn   = errors.New("not your turn")
+	ErrGameOver      = errors.New("game is over")
+	ErrForbidden     = errors.New("this seat is not yours")
+	ErrWaiting       = errors.New("waiting for friends to join")
+	ErrNoOpenSeat    = errors.New("no seat is open")
+	ErrTooManyGuests = errors.New("more friends invited than there are seats")
 )
 
 // Service is safe for concurrent use by many request goroutines.
@@ -141,6 +142,9 @@ func (s *Service) Create(ctx context.Context, o CreateOpts) (*store.Game, string
 		}
 		players[0].Color, players[1].Color = humanColor, humanColor.Opposite()
 		start = e.StartPosition()
+		if len(o.Invite) > len(players)-1 {
+			return nil, "", ErrTooManyGuests
+		}
 	}
 	if o.HostName == "" {
 		o.HostName = "You"
@@ -255,10 +259,6 @@ func (s *Service) Get(ctx context.Context, id string) (*store.Game, error) {
 	return s.store.Get(ctx, id)
 }
 
-func (s *Service) List(ctx context.Context, limit int) ([]*store.Game, error) {
-	return s.store.List(ctx, limit)
-}
-
 func (s *Service) LegalMoves(ctx context.Context, id string) ([]string, error) {
 	g, err := s.store.Get(ctx, id)
 	if err != nil {
@@ -309,10 +309,25 @@ func (s *Service) Move(ctx context.Context, id, token, userID, move string) (*st
 		return nil, err
 	}
 	s.hub.Publish(g)
+	s.forgetIfOver(g)
 	if g.Thinking {
 		s.startAI(g.ID)
 	}
 	return g, nil
+}
+
+// forgetIfOver drops the per-game lock and advice of a finished game, so those
+// maps do not grow with every game ever played. Any later caller sees the game
+// is over from the store and is turned away before it needs the lock again.
+func (s *Service) forgetIfOver(g *store.Game) {
+	if g.Status == engine.StatusOngoing {
+		return
+	}
+	s.cancelAdvice(g.ID)
+	s.advMu.Lock()
+	delete(s.adv, g.ID)
+	s.advMu.Unlock()
+	s.locks.Delete(g.ID)
 }
 
 // apply validates and plays a move on g in memory.
@@ -418,6 +433,7 @@ func (s *Service) playAI(id string) error {
 		return err
 	}
 	s.hub.Publish(cur)
+	s.forgetIfOver(cur)
 	if cur.Thinking {
 		s.startAI(cur.ID)
 	}

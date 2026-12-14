@@ -54,11 +54,11 @@ p { margin: 0; text-wrap: pretty; }
 .tab.soon { font-style: italic; opacity: 0.8; }
 
 /* ---- lobby: a shelf of game boxes ---- */
-.lobby { max-width: 860px; margin: 0 auto; padding: 2.5rem 2rem 4rem; display: grid; gap: 1.8rem; }
-.lobby h1 { font-size: clamp(2.6rem, 7vw, 4.6rem); line-height: 1; color: var(--cream); }
-.lobby .intro p { margin-top: 1rem; max-width: 40ch; font-size: 1.15rem; color: var(--cream-dim); }
-.lobby form { display: grid; gap: 1.6rem; }
-.row { display: flex; flex-wrap: wrap; min-height: 11rem; gap: 2rem 2.2rem; align-items: flex-end; justify-content: space-between; }
+.lobby { max-width: 860px; margin: 0 auto; padding: 1.2rem 2rem 0; display: grid; gap: 1.1rem; min-height: calc(100dvh - 76px); align-content: start; }
+.lobby h1 { font-size: clamp(2.4rem, 6vw, 3.6rem); line-height: 1; color: var(--cream); }
+.lobby .intro p { margin-top: 0.5rem; max-width: 62ch; font-size: 1.15rem; color: var(--cream-dim); }
+.lobby form { display: grid; gap: 1.1rem; min-height: 100%; grid-template-rows: auto auto auto 1fr auto; }
+.row { display: flex; flex-wrap: wrap; min-height: 9rem; gap: 2rem 2.2rem; align-items: flex-end; justify-content: space-between; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 legend { padding: 0; margin-bottom: 0.9rem; color: var(--gilt); }
 
@@ -352,9 +352,17 @@ legend { padding: 0; margin-bottom: 0.9rem; color: var(--gilt); }
 .friends .foot .deal { margin: 0; padding: 0.5rem 1.6rem; font-size: 1.2rem; }
 .friends h3:first-of-type { margin-top: 0.4rem; }
 .invite { min-width: 0; }
-.friendchips { display: flex; flex-wrap: wrap; gap: 0.5rem; max-width: 330px; }
+.friendchips { display: flex; flex-wrap: wrap; gap: 0.5rem; max-width: 260px; max-height: 7rem; overflow: auto; }
 .friendchips .chip { display: inline-flex; align-items: center; gap: 0.5rem; font-style: normal; font-size: 1.05rem; }
 .friendchips .dot { background: #8a7a62; }
 .friendchips .chip.on .dot { background: var(--felt); }
 .friendchips .dot.on { background: #6fd18b; }
 .matchnote { max-width: 34ch; margin: 0; color: var(--cream-dim); font-style: italic; line-height: 1.45; align-self: center; }
+
+/* The lobby's action button (Deal me in, Send invitations, Find me a match) always sits in the same place:
+   a bar at the bottom of the window, one width for every label. */
+.actions { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1rem 0 1.2rem; margin-top: auto; background: linear-gradient(to top, var(--felt) 70%, transparent); }
+.actions .deal { min-width: 250px; }
+.actions .error { margin: 0; }
+.lobby .cover { height: 200px; }
+.lobby .plank { height: 14px; }

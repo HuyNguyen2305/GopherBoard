@@ -30,7 +30,7 @@ export default function App() {
   const [mode, setMode] = useState<'ai' | 'friends' | 'match'>('ai') // who sits across the board
   const [invite, setInvite] = useState<string[]>([]) // friends picked to invite
   const [searching, setSearching] = useState(false)
-  const { me, go, clearGo, askSignIn, openFriends } = useMe()
+  const { me, go, clearGo, askSignIn, openFriends, reopened, noMatch } = useMe()
   const [elo, setElo] = useState(1800)
   const [error, setError] = useState<string | null>(null)
 
@@ -49,6 +49,19 @@ export default function App() {
       clearGo()
     }
   }, [go]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The event stream dropped and came back while searching: the server may have dropped us from the queue, so join again.
+  useEffect(() => {
+    if (searching) social.joinQueue(type).catch(() => {})
+  }, [reopened]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The server could not set the match up: leave the searching screen and say so.
+  useEffect(() => {
+    if (noMatch && searching) {
+      setSearching(false)
+      setError('The match could not be set up. Please try again.')
+    }
+  }, [noMatch]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Parcheesi seats four colours, the others two: keep the chosen colour valid for the game.
   const choose = (t: GameType) => {
@@ -78,6 +91,20 @@ export default function App() {
         </div>
       )}
     </fieldset>
+  )
+  const horsePicker = (
+      <fieldset>
+        <legend className="caps">You play</legend>
+        <div className="sides tight">
+          {SEATS.map((c) => (
+            <label className="side" key={c}>
+              <input type="radio" name="color" checked={color === c} onChange={() => setColor(c)} />
+              <span className="puck"><HorseIcon colour={c} size={48} /></span>
+              <span className="n">{c[0].toUpperCase() + c.slice(1)}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
   )
   const colourPicker = (
     <fieldset>
@@ -182,25 +209,14 @@ export default function App() {
           <div className="row">
           {mode === 'friends' ? (
             <>
-              {type !== 'parcheesi' && colourPicker}
+              {type === 'parcheesi' ? horsePicker : colourPicker}
               {picker}
             </>
           ) : mode === 'match' ? (
             <p className="matchnote">You will be paired with the next player looking for a game of {type}. Colours are drawn at random.</p>
           ) : type === 'parcheesi' ? (
             <>
-              <fieldset>
-                <legend className="caps">You play</legend>
-                <div className="sides tight">
-                  {SEATS.map((c) => (
-                    <label className="side" key={c}>
-                      <input type="radio" name="color" checked={color === c} onChange={() => setColor(c)} />
-                      <span className="puck"><HorseIcon colour={c} size={48} /></span>
-                      <span className="n">{c[0].toUpperCase() + c.slice(1)}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
+              {horsePicker}
               <fieldset>
                 <legend className="caps">Against</legend>
                 <div className="sides tight">
@@ -252,9 +268,11 @@ export default function App() {
               <p className="ends" aria-hidden="true"><span>{MIN_ELO}</span><span>Stockfish’s scale from 1320</span><span>{MAX_ELO}</span></p>
             </fieldset>
           )}
-          <button className="deal" type="submit">{mode === 'friends' ? 'Send invitations' : mode === 'match' ? 'Find me a match' : 'Deal me in'}</button>
           </div>
-          {error && <p className="error" role="alert">{error}</p>}
+          <div className="actions">
+            {error && <p className="error" role="alert">{error}</p>}
+            <button className="deal" type="submit">{mode === 'friends' ? 'Send invitations' : mode === 'match' ? 'Find me a match' : 'Deal me in'}</button>
+          </div>
         </form>
       </main>
     </Shell>

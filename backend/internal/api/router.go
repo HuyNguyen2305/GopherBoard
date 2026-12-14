@@ -4,6 +4,7 @@ package api
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"slices"
 	"time"
@@ -37,15 +38,15 @@ func NewRouter(svc *game.Service, soc *social.Service, mm *matchmaker.Matcher, a
 	r.GET("/healthz", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
 
 	api := r.Group("/api")
-	api.GET("/games", s.listGames)
 	api.POST("/games", s.createGame)
 	api.GET("/games/:id", s.getGame)
 	api.GET("/games/:id/legal-moves", s.legalMoves)
 	api.POST("/games/:id/moves", s.makeMove)
 	api.GET("/games/:id/ws", s.watchGame)
 
-	api.POST("/auth/register", s.register)
-	api.POST("/auth/login", s.login)
+	slow := authLimit() // password hashing is expensive on purpose: cap how often one address can ask for it
+	api.POST("/auth/register", slow, s.register)
+	api.POST("/auth/login", slow, s.login)
 	api.POST("/auth/logout", s.logout)
 	api.GET("/me", s.me)
 	api.GET("/me/ws", s.meEvents)
@@ -103,9 +104,19 @@ func (s *Server) createGame(c *gin.Context) {
 		return
 	}
 	for _, in := range o.Invite {
-		_ = s.soc.AddInvite(ctx, in.UserID, social.Invite{GameID: g.ID, Type: string(g.Type), FromID: uid, FromName: host.Username, At: time.Now().UTC()})
+		if err := s.soc.AddInvite(ctx, in.UserID, social.Invite{GameID: g.ID, Type: string(g.Type), FromID: uid, FromName: host.Username, At: time.Now().UTC()}); err != nil {
+			log.Printf("invite %s to game %s: %v", in.Name, g.ID, err)
+			writeError(c, err)
+			return
+		}
 	}
-	c.JSON(http.StatusCreated, seated{g, token, req.HumanColor})
+	you := req.HumanColor
+	for _, p := range g.Players { // the colour the server really gave the host
+		if p.Token == token {
+			you = p.Color
+		}
+	}
+	c.JSON(http.StatusCreated, seated{g, token, you})
 }
 
 // seated is a game plus the seat the caller now holds: the colour and the
@@ -114,15 +125,6 @@ type seated struct {
 	*store.Game
 	Token string       `json:"token"`
 	You   engine.Color `json:"you"`
-}
-
-func (s *Server) listGames(c *gin.Context) {
-	games, err := s.svc.List(c.Request.Context(), 50)
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, games)
 }
 
 func (s *Server) getGame(c *gin.Context) {
@@ -174,6 +176,8 @@ func writeError(c *gin.Context, err error) {
 		status = http.StatusBadRequest
 	case errors.Is(err, game.ErrForbidden), errors.Is(err, social.ErrNotFriends):
 		status = http.StatusForbidden
+	case errors.Is(err, game.ErrTooManyGuests):
+		status = http.StatusBadRequest
 	case errors.Is(err, game.ErrNotYourTurn), errors.Is(err, game.ErrGameOver), errors.Is(err, game.ErrWaiting), errors.Is(err, game.ErrNoOpenSeat):
 		status = http.StatusConflict
 	}
