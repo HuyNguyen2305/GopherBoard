@@ -4,9 +4,13 @@ package game
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
+	mrand "math/rand/v2"
 	"slices"
 	"sync"
 	"time"
@@ -21,6 +25,9 @@ var (
 	ErrUnknownType = errors.New("unknown game type")
 	ErrNotYourTurn = errors.New("not your turn")
 	ErrGameOver    = errors.New("game is over")
+	ErrForbidden   = errors.New("this seat is not yours")
+	ErrWaiting     = errors.New("waiting for friends to join")
+	ErrNoOpenSeat  = errors.New("no seat is open")
 )
 
 // Service is safe for concurrent use by many request goroutines.
@@ -78,48 +85,166 @@ func (s *Service) Engine(t engine.GameType) (engine.Engine, error) {
 	return e, nil
 }
 
-// Create starts a game of human vs AI. If the AI moves first, its search
-// starts in the background straight away.
-func (s *Service) Create(ctx context.Context, t engine.GameType, humanColor engine.Color, humanName string, elo int) (*store.Game, error) {
-	e, err := s.Engine(t)
+// newToken makes the secret that proves a browser owns a seat.
+func newToken() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b) // never fails on the platforms we run on
+	return hex.EncodeToString(b)
+}
+
+// Guest is a friend invited to a game, or a person matched into one.
+type Guest struct {
+	UserID string
+	Name   string
+}
+
+// CreateOpts says how a game is set up.
+type CreateOpts struct {
+	Type      engine.GameType
+	Color     engine.Color // the host's colour
+	HostName  string
+	HostUser  string  // the host's account id, if signed in
+	Elo       int     // the AI's strength (chess), 0 = full
+	Opponents int     // AIs besides the host (Parcheesi)
+	Invite    []Guest // friends to seat; their chairs wait until they accept
+}
+
+// Create starts a game for the host. Invited friends get a reserved chair and
+// the game waits for them; every other seat is an AI. If the AI moves first, its
+// search starts in the background straight away. It returns the host's secret.
+func (s *Service) Create(ctx context.Context, o CreateOpts) (*store.Game, string, error) {
+	e, err := s.Engine(o.Type)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	if humanColor != engine.White && humanColor != engine.Black {
-		humanColor = engine.White
+	humanColor, elo := o.Color, o.Elo
+	players := []store.Player{{Color: humanColor}, {Name: "AI", Color: humanColor.Opposite(), IsAI: true}}
+	var start string
+	if ms, ok := e.(engine.MultiSeat); ok {
+		// More than two seats: the engine says who sits where.
+		seats, err := ms.Seats(humanColor, o.Opponents+len(o.Invite))
+		if err != nil {
+			return nil, "", err
+		}
+		players = players[:0]
+		for _, c := range seats {
+			if c == humanColor {
+				players = append(players, store.Player{Color: c})
+			} else {
+				players = append(players, store.Player{Name: "AI " + string(c), Color: c, IsAI: true})
+			}
+		}
+		start = ms.StartPositionFor(seats)
+	} else {
+		if humanColor != engine.White && humanColor != engine.Black {
+			humanColor = engine.White
+		}
+		players[0].Color, players[1].Color = humanColor, humanColor.Opposite()
+		start = e.StartPosition()
 	}
-	if humanName == "" {
-		humanName = "You"
+	if o.HostName == "" {
+		o.HostName = "You"
 	}
-	if elo >= engine.MaxElo {
+	token := newToken()
+	guests := o.Invite
+	for i := range players {
+		switch {
+		case players[i].Color == humanColor:
+			players[i].Name, players[i].Token, players[i].UserID = o.HostName, token, o.HostUser
+		case len(guests) > 0:
+			players[i] = store.Player{Name: guests[0].Name, Color: players[i].Color, Open: true, Invited: guests[0].UserID}
+			guests = guests[1:]
+		}
+	}
+	if len(o.Invite) > 0 {
+		elo = 0 // strength only matters against the AI
+	} else if elo >= engine.MaxElo {
 		elo = 0 // the top of the scale is just full strength
 	} else if elo > 0 {
 		elo = max(elo, engine.LowestElo)
 	}
-	pos := e.StartPosition()
-	turn, _ := e.SideToMove(pos)
+	turn, _ := e.SideToMove(start)
 	now := time.Now().UTC()
 	g := &store.Game{
-		ID:   bson.NewObjectID().Hex(),
-		Type: t,
-		Elo:  elo,
-		Players: []store.Player{
-			{Name: humanName, Color: humanColor},
-			{Name: "AI", Color: humanColor.Opposite(), IsAI: true},
-		},
-		Moves:     []store.MoveRecord{},
-		Position:  pos,
-		Turn:      turn,
-		Status:    engine.StatusOngoing,
-		CreatedAt: now,
-		UpdatedAt: now,
+		ID: bson.NewObjectID().Hex(), Type: o.Type, Elo: elo, Players: players,
+		Moves: []store.MoveRecord{}, Position: start, Turn: turn, Status: engine.StatusOngoing,
+		CreatedAt: now, UpdatedAt: now,
 	}
-	if turn == g.AIColor() {
-		g.Thinking = true
-	}
+	g.Thinking = !g.HasOpenSeat() && g.IsAITurn()
 	if err := s.store.Create(ctx, g); err != nil {
+		return nil, "", err
+	}
+	if g.Thinking {
+		s.startAI(g.ID)
+	}
+	return g, token, nil
+}
+
+// CreateMatched starts a game between two strangers the matchmaker paired,
+// giving the colours out at random. Both seats are theirs from the start.
+func (s *Service) CreateMatched(ctx context.Context, t engine.GameType, a, b Guest) (*store.Game, error) {
+	e, err := s.Engine(t)
+	if err != nil {
 		return nil, err
 	}
+	if mrand.Int()%2 == 0 {
+		a, b = b, a
+	}
+	start := e.StartPosition()
+	turn, _ := e.SideToMove(start)
+	now := time.Now().UTC()
+	g := &store.Game{
+		ID: bson.NewObjectID().Hex(), Type: t,
+		Players: []store.Player{
+			{Name: a.Name, Color: engine.White, UserID: a.UserID, Token: newToken()},
+			{Name: b.Name, Color: engine.Black, UserID: b.UserID, Token: newToken()},
+		},
+		Moves: []store.MoveRecord{}, Position: start, Turn: turn, Status: engine.StatusOngoing, CreatedAt: now, UpdatedAt: now,
+	}
+	return g, s.store.Create(ctx, g)
+}
+
+// Accept seats an invited friend on the chair kept for them, and starts play
+// once every chair is taken.
+func (s *Service) Accept(ctx context.Context, id, userID string) (*store.Game, error) {
+	return s.answer(ctx, id, userID, true)
+}
+
+// Decline tells the host the invited friend is not coming.
+func (s *Service) Decline(ctx context.Context, id, userID string) (*store.Game, error) {
+	return s.answer(ctx, id, userID, false)
+}
+
+func (s *Service) answer(ctx context.Context, id, userID string, accept bool) (*store.Game, error) {
+	unlock := s.lock(id)
+	defer unlock()
+	g, err := s.store.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	found := false
+	for i := range g.Players {
+		p := &g.Players[i]
+		if !p.Open || p.Invited != userID {
+			continue
+		}
+		found = true
+		if accept {
+			p.Open, p.Invited, p.UserID, p.Token = false, "", userID, newToken()
+		} else {
+			p.Open, p.Declined = false, true // nobody else can take a declined chair: the host starts a new game
+		}
+		break
+	}
+	if !found {
+		return nil, ErrNoOpenSeat
+	}
+	g.Thinking = !g.HasOpenSeat() && !g.HasDeclined() && g.Status == engine.StatusOngoing && g.IsAITurn()
+	g.UpdatedAt = time.Now().UTC()
+	if err := s.store.Update(ctx, g); err != nil {
+		return nil, err
+	}
+	s.hub.Publish(g)
 	if g.Thinking {
 		s.startAI(g.ID)
 	}
@@ -149,7 +274,8 @@ func (s *Service) LegalMoves(ctx context.Context, id string) ([]string, error) {
 // Move plays a human move and, if the game goes on, kicks off the AI reply in
 // its own goroutine. The HTTP request returns at once; the AI's move reaches
 // the browser over the WebSocket.
-func (s *Service) Move(ctx context.Context, id, move string) (*store.Game, error) {
+// token is the seat secret a browser holds; userID the signed-in account (either proves the seat).
+func (s *Service) Move(ctx context.Context, id, token, userID, move string) (*store.Game, error) {
 	unlock := s.lock(id)
 	defer unlock()
 
@@ -160,14 +286,25 @@ func (s *Service) Move(ctx context.Context, id, move string) (*store.Game, error
 	if g.Status != engine.StatusOngoing {
 		return nil, ErrGameOver
 	}
-	s.cancelAdvice(id) // the position is about to change
-	if g.Turn == g.AIColor() {
+	if g.HasOpenSeat() || g.HasDeclined() {
+		return nil, ErrWaiting
+	}
+	if g.IsAITurn() {
 		return nil, ErrNotYourTurn
 	}
+	// Only the browser that holds the seat's secret may move for it. Seats
+	// without a token (games saved before multiplayer) stay open to anyone.
+	for _, p := range g.Players {
+		mine := subtle.ConstantTimeCompare([]byte(p.Token), []byte(token)) == 1 || (p.UserID != "" && p.UserID == userID)
+		if p.Color == g.Turn && p.Token != "" && !mine {
+			return nil, ErrForbidden
+		}
+	}
+	s.cancelAdvice(id) // the position is about to change
 	if err := s.apply(g, move, nil); err != nil {
 		return nil, err
 	}
-	g.Thinking = g.Status == engine.StatusOngoing && g.Turn == g.AIColor()
+	g.Thinking = g.Status == engine.StatusOngoing && g.IsAITurn()
 	if err := s.store.Update(ctx, g); err != nil {
 		return nil, err
 	}
@@ -226,7 +363,7 @@ func (s *Service) playAI(id string) error {
 	if err != nil {
 		return err
 	}
-	if g.Status != engine.StatusOngoing || g.Turn != g.AIColor() {
+	if g.Status != engine.StatusOngoing || !g.IsAITurn() {
 		return nil
 	}
 	e, err := s.Engine(g.Type)
@@ -255,7 +392,7 @@ func (s *Service) playAI(id string) error {
 	if cur.Position != g.Position {
 		return nil // someone else changed the game meanwhile
 	}
-	cur.Thinking = false
+	cur.Thinking = false // set again below if another AI plays next
 	// A search that ran out of time must not leave the game stuck on the AI's
 	// turn: play the first legal move instead. Other errors (e.g. no Stockfish)
 	// are still reported.
@@ -276,10 +413,14 @@ func (s *Service) playAI(id string) error {
 	if err := s.apply(cur, res.Move, &score); err != nil {
 		return err
 	}
+	cur.Thinking = cur.Status == engine.StatusOngoing && cur.IsAITurn() // another AI (or the same one again) is next
 	if err := s.store.Update(ctx, cur); err != nil {
 		return err
 	}
 	s.hub.Publish(cur)
+	if cur.Thinking {
+		s.startAI(cur.ID)
+	}
 	s.EnsureAdvice(cur) // the human's turn: start scoring their options
 	return nil
 }
@@ -300,7 +441,8 @@ const adviceTimeout = 8 * time.Second
 // position is already being scored, so it is safe to call whenever a client
 // connects or a move has been played.
 func (s *Service) EnsureAdvice(g *store.Game) {
-	if g.Status != engine.StatusOngoing || g.Turn == g.AIColor() {
+	// Options are shown only when one person plays: with friends they would show the opponent's moves.
+	if g.Status != engine.StatusOngoing || g.IsAITurn() || g.Humans() != 1 {
 		return
 	}
 	e, err := s.Engine(g.Type)

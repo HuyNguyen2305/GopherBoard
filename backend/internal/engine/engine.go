@@ -12,8 +12,9 @@ import (
 type GameType string
 
 const (
-	Chess    GameType = "chess"
-	Checkers GameType = "checkers"
+	Chess     GameType = "chess"
+	Checkers  GameType = "checkers"
+	Parcheesi GameType = "parcheesi"
 )
 
 // Color is the side to move. Chess uses white/black; checkers maps its two
@@ -23,6 +24,12 @@ type Color string
 const (
 	White Color = "white"
 	Black Color = "black"
+
+	// Parcheesi seats, in turn order (counter-clockwise round the board).
+	Red    Color = "red"
+	Blue   Color = "blue"
+	Yellow Color = "yellow"
+	Green  Color = "green"
 )
 
 // Opposite returns the other side.
@@ -102,6 +109,14 @@ func EloFrom(ctx context.Context) int {
 // service uses it to show the human their options while it is their turn.
 type Advisor interface {
 	Advise(ctx context.Context, pos string) error
+}
+
+// MultiSeat is implemented by games with more than two seats (Parcheesi).
+// Seats picks the colours of a game with the human plus `opponents` AIs, in
+// turn order; StartPositionFor then builds the first position for them.
+type MultiSeat interface {
+	Seats(human Color, opponents int) ([]Color, error)
+	StartPositionFor(seats []Color) string
 }
 
 // ErrIllegalMove is returned by Apply when the move is not legal.

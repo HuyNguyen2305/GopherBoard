@@ -1,6 +1,6 @@
 # GopherBoard
 
-Play chess and checkers against an AI in the browser. The backend is Go, and
+Play chess, checkers and Parcheesi against an AI in the browser. The backend is Go, and
 the point of the project is practising Go concurrency: goroutines, channels,
 worker pools, `context` deadlines and the race detector.
 
@@ -55,7 +55,7 @@ reports an error.
 
 | Method | Path | Body | Notes |
 | --- | --- | --- | --- |
-| `POST` | `/api/games` | `{"type":"chess"\|"checkers","humanColor":"white"\|"black","elo":1320-3190}` | Creates a game vs the AI. `elo` is optional (chess only): 800-3190, where 1320-3190 is Stockfish's own `UCI_Elo` scale and 800-1319 is its weakest setting plus random slips; `0`, absent or `3190` means full strength |
+| `POST` | `/api/games` | `{"type":"chess"\|"checkers"\|"parcheesi","humanColor":"white"\|"black"\|"red"\|"blue"\|"yellow"\|"green","elo":1320-3190,"opponents":1-3,"friends":0-3,"name":"..."}` | Creates a game vs the AI. `elo` is optional (chess only): 800-3190, where 1320-3190 is Stockfish's own `UCI_Elo` scale and 800-1319 is its weakest setting plus random slips; `0`, absent or `3190` means full strength |
 | `GET` | `/api/games` | | Latest 50 games |
 | `GET` | `/api/games/:id` | | One game |
 | `GET` | `/api/games/:id/legal-moves` | | Chess: UCI (`e2e4`). Checkers: `9-13`, `9x18x27` |
@@ -113,3 +113,30 @@ cd backend
 go test -race ./...
 STOCKFISH_PATH=$(which stockfish) go test -race ./internal/engine/stockfish/   # uses real Stockfish
 ```
+
+## Credits
+
+Parcheesi rules follow the Northwestern University *Software Construction* Parcheesi spec (users.cs.northwestern.edu/~robby/courses/395-2017-spring/parcheesi.html); the board layout is the standard one and the Go engine is written from scratch (no open-source Go Parcheesi engine was found).
+
+## Accounts, friends and matchmaking
+
+Players sign up with a username and password (PBKDF2-SHA256 with a random salt; the session is an HMAC-signed `gb_session` cookie, signed with `SESSION_SECRET`: set it, or everyone is signed out on each restart). Nothing else is needed for playing the AI as a guest.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `POST` | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | `{"username","password"}`; sets the cookie |
+| `GET` | `/api/me` | you, your friends (with `online`), friend requests, game invitations |
+| `GET` | `/api/me/ws` | WebSocket of your events: `{"type":"changed"}` (reload `/api/me`) and `{"type":"match","gameId"}` |
+| `POST` | `/api/friends/request`, `/api/friends/respond` | ask by username; `{"userId","accept"}` to answer. Two requests that cross make friends |
+| `DELETE` | `/api/friends/:id` | remove a friend |
+| `POST` | `/api/games` | add `"invite":[friend ids]` to keep chairs for friends (signed in; friends only). Each friend gets an invitation |
+| `POST` | `/api/invites/:gameId/respond` | `{"accept":true}` seats you; the game starts when every chair is taken. Declining stops that table |
+| `POST` / `DELETE` | `/api/queue` | `{"game":"chess"\|"checkers"}`: join or leave the matchmaking queue; a `match` event arrives on `/api/me/ws` |
+
+A move is accepted from the browser that holds the seat's secret (`X-Player-Token`, guests) or from the signed-in account that owns the seat; otherwise 403. Moves before every chair is taken get 409. The recommended-moves shelf is off when more than one human plays.
+
+Matchmaking is a single goroutine (`internal/matchmaker`) that owns one queue per game and is fed over channels, so the queues need no lock. People who closed the page while queued are skipped.
+
+## Storage
+
+Without `MONGO_URI` games and accounts live in memory and are lost on restart. MongoDB is the planned database (collections `games` and `users`); its stores are written but have not been run against a live database yet.

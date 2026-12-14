@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"log"
 	"net/http"
@@ -16,8 +17,11 @@ import (
 
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/api"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/checkers"
+	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/parcheesi"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/stockfish"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/game"
+	"github.com/HuyNguyen2305/GopherBoard/backend/internal/matchmaker"
+	"github.com/HuyNguyen2305/GopherBoard/backend/internal/social"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/store"
 )
 
@@ -41,6 +45,7 @@ func main() {
 
 	// --- Storage -----------------------------------------------------------
 	var st store.Store = store.NewMemoryStore()
+	var users social.Store = social.NewMemoryStore()
 	if uri := os.Getenv("MONGO_URI"); uri != "" {
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		ms, err := store.NewMongoStore(cctx, uri, env("MONGO_DB", "gopherboard"))
@@ -50,6 +55,11 @@ func main() {
 		}
 		defer ms.Close(context.Background())
 		st = ms
+		us, err := social.NewMongoStore(cctx, ms.Database())
+		if err != nil {
+			log.Fatalf("mongo users: %v", err)
+		}
+		users = us
 		log.Printf("using MongoDB at %s", uri)
 	} else {
 		log.Printf("MONGO_URI not set: using in-memory store")
@@ -74,7 +84,16 @@ func main() {
 		AITimeout:       time.Duration(envInt("AI_TIMEOUT_MS", 1000)) * time.Millisecond,
 		AIDelay:         time.Duration(envInt("AI_DELAY_MS", 1000)) * time.Millisecond,
 		MaxConcurrentAI: max(1, envInt("MAX_CONCURRENT_AI", runtime.NumCPU())),
-	}, chessEngine, checkersEngine)
+	}, chessEngine, checkersEngine, parcheesi.New())
+	// Sessions are signed with SESSION_SECRET; without one, everyone is signed out whenever the server restarts.
+	secret := []byte(os.Getenv("SESSION_SECRET"))
+	if len(secret) == 0 {
+		secret = make([]byte, 32)
+		_, _ = rand.Read(secret)
+		log.Printf("SESSION_SECRET not set: sign-ins last until the server restarts")
+	}
+	soc := social.NewService(users, secret)
+	mm := matchmaker.New(ctx, soc.Online, api.OnMatch(svc, soc))
 	if err := svc.Resume(ctx); err != nil {
 		log.Printf("resume interrupted games: %v", err)
 	}
@@ -83,7 +102,7 @@ func main() {
 	origins := strings.Split(env("ALLOWED_ORIGINS", "localhost:5173"), ",")
 	srv := &http.Server{
 		Addr:              env("BIND_ADDR", "localhost") + ":" + env("PORT", "8080"), // localhost: no login, so not open to the network
-		Handler:           api.NewRouter(svc, origins),
+		Handler:           api.NewRouter(svc, soc, mm, origins),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {

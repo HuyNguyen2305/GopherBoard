@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, watchGame, type CandidateUpdate, type Game } from './api'
+import { useMe } from './Me'
+import { api, getSeat, watchGame, type CandidateUpdate, type Game, type MySeat } from './api'
 
 /** Keeps a game in sync with the server over WebSocket. */
 export function useGame(id: string) {
   const [game, setGame] = useState<Game | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [thinking, setThinking] = useState<CandidateUpdate | null>(null)
+  const { me } = useMe()
 
   useEffect(() => {
     // Only accept newer states: an HTTP reply and a socket push can race.
@@ -33,7 +35,14 @@ export function useGame(id: string) {
     [id],
   )
 
-  const human = game?.players.find((p) => !p.isAI)
-  const myTurn = !!game && game.status === 'ongoing' && game.turn === human?.color
-  return { game, error, thinking, play, humanColor: human?.color ?? 'white', myTurn }
+  // Your seat is the one this browser joined with; a visitor with none is only watching,
+  // and sees the board from the first person's side.
+  const stored = getSeat(id)
+  const mine = game?.players.find((p) => p.userId && p.userId === me?.id)
+  const seat: MySeat | null = mine ? { color: mine.color, token: stored?.token ?? '' } : stored
+  const watcher = game?.players.find((p) => !p.isAI)
+  const humanColor = seat?.color ?? watcher?.color ?? 'white'
+  const waiting = !!game?.players.some((p) => p.open || p.declined)
+  const myTurn = !!game && !!seat && !waiting && game.status === 'ongoing' && game.turn === seat.color
+  return { game, error, thinking, play, humanColor, myTurn, seat, waiting }
 }

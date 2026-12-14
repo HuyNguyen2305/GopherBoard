@@ -1,12 +1,16 @@
 package game
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/checkers"
+	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/parcheesi"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/store"
 )
 
@@ -20,13 +24,13 @@ func newTestService() *Service {
 func TestAIRepliesOverHub(t *testing.T) {
 	s := newTestService()
 	ctx := context.Background()
-	g, err := s.Create(ctx, engine.Checkers, engine.Black, "tester", 0)
+	g, tok, err := s.Create(ctx, CreateOpts{Type: engine.Checkers, Color: engine.Black, HostName: "tester"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	updates, unsub := s.Hub().Subscribe(g.ID)
 	defer unsub()
-	if _, err := s.Move(ctx, g.ID, "9-13"); err != nil {
+	if _, err := s.Move(ctx, g.ID, tok, "", "9-13"); err != nil {
 		t.Fatal(err)
 	}
 	for {
@@ -49,7 +53,7 @@ func TestManyGamesConcurrently(t *testing.T) {
 	s := newTestService()
 	ctx := context.Background()
 	for i := 0; i < 20; i++ {
-		if _, err := s.Create(ctx, engine.Checkers, engine.White, "p", 0); err != nil {
+		if _, _, err := s.Create(ctx, CreateOpts{Type: engine.Checkers, Color: engine.White, HostName: "p"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -74,7 +78,7 @@ func TestTimeoutPlaysFallbackMove(t *testing.T) {
 	s := NewService(store.NewMemoryStore(), NewHub(),
 		Config{AITimeout: time.Second, MaxConcurrentAI: 1}, timeoutEngine{checkers.New(6)})
 	ctx := context.Background()
-	g, _ := s.Create(ctx, engine.Checkers, engine.White, "p", 0) // AI (black) moves first
+	g, _, _ := s.Create(ctx, CreateOpts{Type: engine.Checkers, Color: engine.White, HostName: "p"}) // AI (black) moves first
 	s.Wait()
 	got, _ := s.Get(ctx, g.ID)
 	if len(got.Moves) != 1 || got.Thinking || got.Turn != engine.White {
@@ -110,8 +114,8 @@ func TestResumeRestartsInterruptedSearch(t *testing.T) {
 func TestRejectsMoveOutOfTurn(t *testing.T) {
 	s := newTestService()
 	ctx := context.Background()
-	g, _ := s.Create(ctx, engine.Checkers, engine.White, "p", 0)
-	if _, err := s.Move(ctx, g.ID, "9-13"); err == nil {
+	g, tok, _ := s.Create(ctx, CreateOpts{Type: engine.Checkers, Color: engine.White, HostName: "p"})
+	if _, err := s.Move(ctx, g.ID, tok, "", "9-13"); err == nil {
 		t.Fatal("expected an error while the AI is to move")
 	}
 	s.Wait()
@@ -133,7 +137,7 @@ func TestAdviceIsStreamedForTheHuman(t *testing.T) {
 	s := NewService(store.NewMemoryStore(), NewHub(),
 		Config{AITimeout: time.Second, MaxConcurrentAI: 1}, reportingEngine{checkers.New(6)})
 	ctx := context.Background()
-	g, _ := s.Create(ctx, engine.Checkers, engine.Black, "p", 0) // black moves first: the human
+	g, _, _ := s.Create(ctx, CreateOpts{Type: engine.Checkers, Color: engine.Black, HostName: "p"}) // black moves first: the human
 	updates, unsub := s.Hub().Subscribe(g.ID)
 	defer unsub()
 	s.EnsureAdvice(g)
@@ -162,7 +166,7 @@ func TestAIWaitsForItsDelay(t *testing.T) {
 		Config{AITimeout: time.Second, AIDelay: 400 * time.Millisecond, MaxConcurrentAI: 1}, checkers.New(4))
 	ctx := context.Background()
 	start := time.Now()
-	s.Create(ctx, engine.Checkers, engine.White, "p", 0) // AI (black) moves first
+	_, _, _ = s.Create(ctx, CreateOpts{Type: engine.Checkers, Color: engine.White, HostName: "p"}) // AI (black) moves first
 	s.Wait()
 	if d := time.Since(start); d < 400*time.Millisecond {
 		t.Fatalf("AI answered after %s, before its delay", d)
@@ -187,11 +191,124 @@ func TestEloReachesTheEngine(t *testing.T) {
 	s := NewService(store.NewMemoryStore(), NewHub(),
 		Config{AITimeout: time.Second, MaxConcurrentAI: 1}, eloEngine{checkers.New(4), got})
 	ctx := context.Background()
-	s.Create(ctx, engine.Checkers, engine.White, "p", 1500) // AI moves first
-	s.Create(ctx, engine.Checkers, engine.White, "p", engine.MaxElo)
+	_, _, _ = s.Create(ctx, CreateOpts{Type: engine.Checkers, Color: engine.White, HostName: "p", Elo: 1500}) // AI moves first
+	_, _, _ = s.Create(ctx, CreateOpts{Type: engine.Checkers, Color: engine.White, HostName: "p", Elo: engine.MaxElo})
 	s.Wait()
 	a, b := <-got, <-got
 	if !(a == 1500 && b == 0 || a == 0 && b == 1500) {
 		t.Fatalf("engine saw Elo %d and %d, want 1500 and 0", a, b)
+	}
+}
+
+// With three AIs seated, the AIs play on in turn until it is the human's turn.
+func TestParcheesiAIsChainUntilTheHumansTurn(t *testing.T) {
+	s := NewService(store.NewMemoryStore(), NewHub(), Config{AITimeout: time.Second, MaxConcurrentAI: 4}, parcheesi.New())
+	ctx := context.Background()
+	g, _, err := s.Create(ctx, CreateOpts{Type: engine.Parcheesi, Color: engine.Blue, HostName: "tester", Opponents: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Players) != 4 {
+		t.Fatalf("players: %+v", g.Players)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		cur, _ := s.Get(ctx, g.ID)
+		if cur.Turn == engine.Blue && !cur.Thinking {
+			return // red went first (an AI), and play came round to the human
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("play never reached the human: %+v", cur)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// Two people and one AI at a Parcheesi table: the AI waits for the table to fill.
+func TestParcheesiMixedSeats(t *testing.T) {
+	s := NewService(store.NewMemoryStore(), NewHub(), Config{AITimeout: time.Second, MaxConcurrentAI: 2}, parcheesi.New())
+	ctx := context.Background()
+	g, _, err := s.Create(ctx, CreateOpts{Type: engine.Parcheesi, Color: engine.Red, HostName: "Huy", Opponents: 1, Invite: []Guest{{UserID: "u2", Name: "mai"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	open, ais := 0, 0
+	for _, p := range g.Players {
+		if p.Open {
+			open++
+		}
+		if p.IsAI {
+			ais++
+		}
+	}
+	if len(g.Players) != 3 || open != 1 || ais != 1 || g.Thinking {
+		t.Fatalf("seats: %+v thinking %v", g.Players, g.Thinking)
+	}
+}
+
+// Invited friends hold a chair the game waits for; only the invitee can take it,
+// and the signed-in user (not just the seat secret) may play the seat.
+func TestInvitedFriendAcceptsAndPlays(t *testing.T) {
+	s := NewService(store.NewMemoryStore(), NewHub(), Config{AITimeout: time.Second, MaxConcurrentAI: 2}, checkers.New(6))
+	ctx := context.Background()
+	g, hostTok, err := s.Create(ctx, CreateOpts{Type: engine.Checkers, Color: engine.Black, HostName: "huy", HostUser: "u1", Invite: []Guest{{UserID: "u2", Name: "mai"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !g.HasOpenSeat() || g.Thinking {
+		t.Fatalf("should be waiting: %+v", g.Players)
+	}
+	if _, err := s.Move(ctx, g.ID, hostTok, "u1", "9-13"); !errors.Is(err, ErrWaiting) {
+		t.Fatalf("moving before the friend accepts: %v", err)
+	}
+	if _, err := s.Accept(ctx, g.ID, "stranger"); !errors.Is(err, ErrNoOpenSeat) {
+		t.Fatalf("a stranger took the chair: %v", err)
+	}
+	updates, unsub := s.Hub().Subscribe(g.ID)
+	defer unsub()
+	if g, err = s.Accept(ctx, g.ID, "u2"); err != nil || g.HasOpenSeat() {
+		t.Fatalf("accept: %v %+v", err, g.Players)
+	}
+	if u, ok := (<-updates).(*store.Game); !ok || u.HasOpenSeat() {
+		t.Fatal("the acceptance was not published")
+	}
+	if b, _ := json.Marshal(g); bytes.Contains(b, []byte(hostTok)) {
+		t.Fatal("a seat secret leaked into the game JSON")
+	}
+	if _, err := s.Move(ctx, g.ID, "", "u2", "9-13"); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("white moving for black: %v", err)
+	}
+	if _, err := s.Move(ctx, g.ID, "", "u1", "9-13"); err != nil { // signed in as the host, no seat secret
+		t.Fatalf("the host's move by account: %v", err)
+	}
+}
+
+func TestDeclinedInvitationKeepsTheGameFromStarting(t *testing.T) {
+	s := NewService(store.NewMemoryStore(), NewHub(), Config{AITimeout: time.Second, MaxConcurrentAI: 2}, checkers.New(6))
+	ctx := context.Background()
+	g, tok, _ := s.Create(ctx, CreateOpts{Type: engine.Checkers, Color: engine.Black, HostName: "huy", HostUser: "u1", Invite: []Guest{{UserID: "u2", Name: "mai"}}})
+	if g, _ = s.Decline(ctx, g.ID, "u2"); !g.HasDeclined() {
+		t.Fatal("not marked declined")
+	}
+	if _, err := s.Move(ctx, g.ID, tok, "u1", "9-13"); !errors.Is(err, ErrWaiting) {
+		t.Fatalf("a game whose friend declined must not start: %v", err)
+	}
+}
+
+func TestMatchedStrangersBothHoldTheirSeats(t *testing.T) {
+	s := NewService(store.NewMemoryStore(), NewHub(), Config{AITimeout: time.Second, MaxConcurrentAI: 2}, checkers.New(6))
+	g, err := s.CreateMatched(context.Background(), engine.Checkers, Guest{UserID: "u1", Name: "huy"}, Guest{UserID: "u2", Name: "mai"})
+	if err != nil || g.HasOpenSeat() || g.Humans() != 2 {
+		t.Fatalf("%v %+v", err, g.Players)
+	}
+	mover := g.Players[0].UserID
+	if g.Turn == g.Players[1].Color {
+		mover = g.Players[1].UserID
+	}
+	if _, err := s.Move(context.Background(), g.ID, "", "u-other", "9-13"); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("an outsider moved: %v", err)
+	}
+	if _, err := s.Move(context.Background(), g.ID, "", mover, "9-13"); err != nil && !errors.Is(err, engine.ErrIllegalMove) {
+		t.Fatalf("the player to move was refused: %v", err)
 	}
 }
