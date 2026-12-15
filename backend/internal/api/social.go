@@ -218,7 +218,7 @@ func (s *Server) inviteRespond(c *gin.Context) {
 		return
 	}
 	if g != nil {
-		c.JSON(http.StatusOK, g)
+		c.JSON(http.StatusOK, s.svc.ViewFor(g, "", id))
 		return
 	}
 	c.Status(http.StatusNoContent)

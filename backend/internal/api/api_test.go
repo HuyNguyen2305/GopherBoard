@@ -3,15 +3,19 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
 	"github.com/gin-gonic/gin"
 
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/checkers"
+	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/dominoes"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/game"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/matchmaker"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/social"
@@ -19,14 +23,19 @@ import (
 )
 
 func newRouter(t *testing.T) *gin.Engine {
+	r, _ := newRouterSvc(t)
+	return r
+}
+
+func newRouterSvc(t *testing.T) (*gin.Engine, *game.Service) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	svc := game.NewService(store.NewMemoryStore(), game.NewHub(), game.Config{AITimeout: 100 * time.Millisecond, MaxConcurrentAI: 2}, checkers.New(4))
+	svc := game.NewService(store.NewMemoryStore(), game.NewHub(), game.Config{AITimeout: 100 * time.Millisecond, MaxConcurrentAI: 2}, checkers.New(4), dominoes.New())
 	soc := social.NewService(social.NewMemoryStore(), []byte("test-secret"))
 	mm := matchmaker.New(ctx, soc.Online, func(matchmaker.Pair) {})
-	return NewRouter(svc, soc, mm, nil)
+	return NewRouter(svc, soc, mm, nil), svc
 }
 
 // call sends one JSON request and returns the status, the body and any session cookie set.
@@ -138,5 +147,99 @@ func TestSignInIsRateLimited(t *testing.T) {
 	}
 	if last != http.StatusTooManyRequests {
 		t.Fatalf("attempt %d got %d, want 429", authBurst+1, last)
+	}
+}
+
+// Nobody may see a hand that is not theirs, on any route.
+func TestDominoesHandsStayPrivate(t *testing.T) {
+	r := newRouter(t)
+	code, body, _ := call(r, "POST", "/api/games", `{"type":"dominoes","humanColor":"red","opponents":1}`, "")
+	if code != 201 {
+		t.Fatalf("create: %d %s", code, body)
+	}
+	var g struct {
+		ID, Position, Token string
+		You, Turn           string
+	}
+	_ = json.Unmarshal([]byte(body), &g)
+	hands := func(pos string) []string { return strings.Split(strings.Split(pos, ";")[4], "/") }
+	if h := hands(g.Position); strings.HasPrefix(h[0], "#") || h[1] != "#7" {
+		t.Fatalf("host should see their own hand and a count for the other: %v", h)
+	}
+	if strings.HasPrefix(strings.Split(g.Position, ";")[5], "#") == false {
+		t.Fatalf("the boneyard must be a count: %s", g.Position)
+	}
+
+	_, body, _ = call(r, "GET", "/api/games/"+g.ID, "", "")
+	_ = json.Unmarshal([]byte(body), &g)
+	for _, h := range hands(g.Position) {
+		if !strings.HasPrefix(h, "#") {
+			t.Fatalf("a viewer with no seat saw a hand: %s", g.Position)
+		}
+	}
+	_, body, _ = call(r, "GET", "/api/games/"+g.ID+"/legal-moves", "", "")
+	if body != `{"moves":[]}` {
+		t.Fatalf("legal moves for a stranger: %s", body)
+	}
+}
+
+// Accepting an invitation returns the game: it must show the new player only their own hand.
+func TestDominoesInviteAcceptHidesHost(t *testing.T) {
+	r := newRouter(t)
+	alice, _ := signUp(t, r, "alice")
+	bob, bobID := signUp(t, r, "bobby")
+	call(r, "POST", "/api/friends/request", `{"username":"alice"}`, bob)
+	call(r, "POST", "/api/friends/respond", `{"userId":"`+bobID+`","accept":true}`, alice)
+	_, body, _ := call(r, "POST", "/api/games", `{"type":"dominoes","humanColor":"red","invite":["`+bobID+`"]}`, alice)
+	var made struct{ ID string }
+	_ = json.Unmarshal([]byte(body), &made)
+	code, body, _ := call(r, "POST", "/api/invites/"+made.ID+"/respond", `{"accept":true}`, bob)
+	var g struct{ Position string }
+	_ = json.Unmarshal([]byte(body), &g)
+	hands := strings.Split(strings.Split(g.Position, ";")[4], "/") // red (alice), blue (bob)
+	if code != 200 || hands[0] != "#7" || strings.HasPrefix(hands[1], "#") {
+		t.Fatalf("bob should see his own hand and a count for alice: %d %s", code, body)
+	}
+}
+
+// The live feed must redact every update, not only the first frame.
+func TestDominoesWebSocketRedactsEachUpdate(t *testing.T) {
+	r, svc := newRouterSvc(t)
+	srv := httptest.NewServer(r)
+	defer srv.Close()
+	_, body, _ := call(r, "POST", "/api/games", `{"type":"dominoes","humanColor":"red","opponents":1}`, "")
+	var g struct{ ID, Token string }
+	_ = json.Unmarshal([]byte(body), &g)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	dial := func(query string) *websocket.Conn {
+		c, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+"/api/games/"+g.ID+"/ws"+query, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { c.CloseNow() })
+		return c
+	}
+	host, stranger := dial("?token="+g.Token), dial("")
+	frame := func(c *websocket.Conn) []string {
+		var m struct{ Position string }
+		if err := wsjson.Read(ctx, c, &m); err != nil {
+			t.Fatal(err)
+		}
+		return strings.Split(strings.Split(m.Position, ";")[4], "/")
+	}
+	frame(host)
+	frame(stranger) // the first frames; reading them proves both are subscribed
+
+	cur, _ := svc.Get(ctx, g.ID)
+	svc.Hub().Publish(cur) // an update, carrying the raw position
+	if h := frame(host); strings.HasPrefix(h[0], "#") || !strings.HasPrefix(h[1], "#") {
+		t.Fatalf("host's update: %v", h)
+	}
+	for _, h := range frame(stranger) {
+		if !strings.HasPrefix(h, "#") {
+			t.Fatal(fmt.Sprint("stranger's update showed a hand: ", h))
+		}
 	}
 }

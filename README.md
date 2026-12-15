@@ -1,6 +1,6 @@
 # GopherBoard
 
-Play chess, checkers and Parcheesi against an AI in the browser. The backend is Go, and
+Play chess, checkers, Parcheesi and dominoes against an AI in the browser. The backend is Go, and
 the point of the project is practising Go concurrency: goroutines, channels,
 worker pools, `context` deadlines and the race detector.
 
@@ -55,7 +55,7 @@ reports an error.
 
 | Method | Path | Body | Notes |
 | --- | --- | --- | --- |
-| `POST` | `/api/games` | `{"type":"chess"\|"checkers"\|"parcheesi","humanColor":"white"\|"black"\|"red"\|"blue"\|"yellow"\|"green","elo":1320-3190,"opponents":1-3,"invite":["friend id", ...],"name":"..."}` | Creates a game vs the AI. `elo` is optional (chess only): 800-3190, where 1320-3190 is Stockfish's own `UCI_Elo` scale and 800-1319 is its weakest setting plus random slips; `0`, absent or `3190` means full strength |
+| `POST` | `/api/games` | `{"type":"chess"\|"checkers"\|"parcheesi"\|"dominoes","humanColor":"white"\|"black"\|"red"\|"blue"\|"yellow"\|"green","elo":1320-3190,"opponents":1-3,"invite":["friend id", ...],"name":"..."}` | Creates a game vs the AI. `elo` is optional (chess only): 800-3190, where 1320-3190 is Stockfish's own `UCI_Elo` scale and 800-1319 is its weakest setting plus random slips; `0`, absent or `3190` means full strength |
 | `GET` | `/api/games` | | Latest 50 games |
 | `GET` | `/api/games/:id` | | One game |
 | `GET` | `/api/games/:id/legal-moves` | | Chess: UCI (`e2e4`). Checkers: `9-13`, `9x18x27` |
