@@ -42,7 +42,9 @@ func (h *Hub) Subscribe(gameID string) (<-chan any, func()) {
 	}
 }
 
-// Thinking is what the AI has scored so far for one position. Each message
+// Thinking is what the AI has scored so far for one position. It carries the
+// raw Position to every subscriber, so only games without hidden information
+// (not engine.Private) may be scored this way. Each message
 // carries the whole shortlist, so a dropped one is repaired by the next.
 type Thinking struct {
 	Position   string             `json:"position"`

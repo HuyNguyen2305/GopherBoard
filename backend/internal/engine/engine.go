@@ -15,6 +15,7 @@ const (
 	Chess     GameType = "chess"
 	Checkers  GameType = "checkers"
 	Parcheesi GameType = "parcheesi"
+	Dominoes  GameType = "dominoes"
 )
 
 // Color is the side to move. Chess uses white/black; checkers maps its two
@@ -117,6 +118,14 @@ type Advisor interface {
 type MultiSeat interface {
 	Seats(human Color, opponents int) ([]Color, error)
 	StartPositionFor(seats []Color) string
+}
+
+// Private is implemented by games with hidden information (dominoes hands).
+// View returns pos as the given seat may see it, with everything secret taken
+// out. An empty seat is a spectator and sees no secrets at all. The result is
+// for browsers only: the engine itself never parses it.
+type Private interface {
+	View(pos string, seat Color) string
 }
 
 // ErrIllegalMove is returned by Apply when the move is not legal.

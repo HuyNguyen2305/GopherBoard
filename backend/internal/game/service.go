@@ -259,7 +259,37 @@ func (s *Service) Get(ctx context.Context, id string) (*store.Game, error) {
 	return s.store.Get(ctx, id)
 }
 
-func (s *Service) LegalMoves(ctx context.Context, id string) ([]string, error) {
+// Seat returns the colour the token or account holds in g, or "" if neither
+// holds a seat.
+func (s *Service) Seat(g *store.Game, token, userID string) engine.Color {
+	for _, p := range g.Players {
+		if p.Token != "" && subtle.ConstantTimeCompare([]byte(p.Token), []byte(token)) == 1 || (p.UserID != "" && p.UserID == userID) {
+			return p.Color
+		}
+	}
+	return ""
+}
+
+// ViewFor returns g as the caller may see it. Games with hidden information
+// (dominoes) get their position redacted to the caller's seat; all others come
+// back unchanged. Every route that sends a game to a browser goes through it.
+func (s *Service) ViewFor(g *store.Game, token, userID string) *store.Game {
+	e, err := s.Engine(g.Type)
+	if err != nil {
+		return g
+	}
+	p, ok := e.(engine.Private)
+	if !ok {
+		return g
+	}
+	v := g.Clone()
+	v.Position = p.View(g.Position, s.Seat(g, token, userID))
+	return v
+}
+
+// LegalMoves lists the moves of the side to move. In a game with hidden
+// information that list would reveal a hand, so only the seat to move gets it.
+func (s *Service) LegalMoves(ctx context.Context, id, token, userID string) ([]string, error) {
 	g, err := s.store.Get(ctx, id)
 	if err != nil {
 		return nil, err
@@ -267,6 +297,9 @@ func (s *Service) LegalMoves(ctx context.Context, id string) ([]string, error) {
 	e, err := s.Engine(g.Type)
 	if err != nil {
 		return nil, err
+	}
+	if _, private := e.(engine.Private); private && s.Seat(g, token, userID) != g.Turn {
+		return []string{}, nil
 	}
 	return e.LegalMoves(g.Position)
 }
@@ -391,7 +424,8 @@ func (s *Service) playAI(id string) error {
 	start := time.Now()
 	res, searchErr := e.BestMove(engine.WithElo(searchCtx, g.Elo), g.Position)
 	// Answer about aiDelay after the human's move, not instantly and not late.
-	if wait := s.aiDelay - time.Since(start); wait > 0 {
+	// A draw is not a thought-out reply, and an AI can draw a dozen tiles in a row: do not make each wait.
+		if wait := s.aiDelay - time.Since(start); wait > 0 && res.Move != "draw" {
 		select {
 		case <-time.After(wait):
 		case <-ctx.Done():

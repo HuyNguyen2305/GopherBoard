@@ -60,7 +60,7 @@ func NewRouter(svc *game.Service, soc *social.Service, mm *matchmaker.Matcher, a
 }
 
 type createGameRequest struct {
-	Type       engine.GameType `json:"type" binding:"required,oneof=chess checkers parcheesi"`
+	Type       engine.GameType `json:"type" binding:"required,oneof=chess checkers parcheesi dominoes"`
 	HumanColor engine.Color    `json:"humanColor"`
 	Name       string          `json:"name" binding:"max=40"`
 	Elo        int             `json:"elo" binding:"min=0,max=3190"`       // 0 = full strength
@@ -116,7 +116,7 @@ func (s *Server) createGame(c *gin.Context) {
 			you = p.Color
 		}
 	}
-	c.JSON(http.StatusCreated, seated{g, token, you})
+	c.JSON(http.StatusCreated, seated{s.svc.ViewFor(g, token, uid), token, you})
 }
 
 // seated is a game plus the seat the caller now holds: the colour and the
@@ -133,11 +133,11 @@ func (s *Server) getGame(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, g)
+	c.JSON(http.StatusOK, s.svc.ViewFor(g, c.GetHeader("X-Player-Token"), s.userID(c)))
 }
 
 func (s *Server) legalMoves(c *gin.Context) {
-	moves, err := s.svc.LegalMoves(c.Request.Context(), c.Param("id"))
+	moves, err := s.svc.LegalMoves(c.Request.Context(), c.Param("id"), c.GetHeader("X-Player-Token"), s.userID(c))
 	if err != nil {
 		writeError(c, err)
 		return
@@ -160,7 +160,7 @@ func (s *Server) makeMove(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, g)
+	c.JSON(http.StatusOK, s.svc.ViewFor(g, c.GetHeader("X-Player-Token"), s.userID(c)))
 }
 
 func writeError(c *gin.Context, err error) {

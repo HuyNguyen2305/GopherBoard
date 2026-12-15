@@ -7,6 +7,8 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 	"github.com/gin-gonic/gin"
+
+	"github.com/HuyNguyen2305/GopherBoard/backend/internal/store"
 )
 
 // watchGame upgrades to a WebSocket and streams the full game state every
@@ -14,6 +16,9 @@ import (
 // POST /moves so validation lives in one place.
 func (s *Server) watchGame(c *gin.Context) {
 	id := c.Param("id")
+	// A WebSocket cannot set headers, so the seat's secret comes in the query.
+	// shortcut: the token shows in the access log; move it to a subprotocol if logs are shared.
+	token, userID := c.Query("token"), s.userID(c)
 	// Subscribe BEFORE reading the game, so an update published in between is
 	// queued on the channel instead of being lost.
 	updates, unsubscribe := s.svc.Hub().Subscribe(id)
@@ -41,7 +46,7 @@ func (s *Server) watchGame(c *gin.Context) {
 		defer cancel()
 		return wsjson.Write(wctx, conn, v)
 	}
-	if err := write(g); err != nil {
+	if err := write(s.svc.ViewFor(g, token, userID)); err != nil {
 		return
 	}
 	// Show the human their options: start scoring them if nobody has, and
@@ -57,8 +62,14 @@ func (s *Server) watchGame(c *gin.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case g, ok := <-updates:
-			if !ok || write(g) != nil {
+		case m, ok := <-updates:
+			if !ok {
+				return
+			}
+			if g, isGame := m.(*store.Game); isGame {
+				m = s.svc.ViewFor(g, token, userID) // each browser sees only its own hand
+			}
+			if write(m) != nil {
 				return
 			}
 		case <-ping.C:
