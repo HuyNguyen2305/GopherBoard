@@ -42,7 +42,7 @@ export function HorseIcon({ colour, size = 28 }: { colour: string; size?: number
   )
 }
 
-function Die({ n, spent, rolling }: { n: number; spent?: boolean; rolling?: boolean }) {
+export function Die({ n, spent, rolling }: { n: number; spent?: boolean; rolling?: boolean }) {
   return (
     <span className={`die${spent ? ' spent' : ''}${rolling ? ' rolling' : ''}`} role="img" aria-label={n ? `${n}${spent ? ', played' : ''}` : 'not rolled yet'}>
       {Array.from({ length: 9 }, (_, i) => <i key={i} className={PIPS[n].includes(i) ? 'on' : ''} />)}

@@ -41,6 +41,23 @@ const rules: Record<GameType, { title: string; how: string[]; rules: string[] }>
       'If the board fills with no line of four, the game is a draw.',
     ],
   },
+  estates: {
+    title: 'Estates',
+    how: [
+      'Roll the dice from the middle of the board. When you land on a street, station or utility nobody owns, buy it or pass.',
+      'Click any property on the board, or in your list of deeds, to read its rents. On your turn, its deed also lets you build, sell back, mortgage and lift a mortgage.',
+    ],
+    rules: [
+      'Everyone starts with $1,500 and collects $200 each time they pass Go. Moving is by the two dice; doubles roll again, and a third double in a row sends you to jail.',
+      'Landing on a property someone else owns means paying them rent. Owning every street of one colour doubles the rent on its bare streets, and lets you build houses (up to four, then a hotel). Build evenly: the street with the fewest houses comes first.',
+      'Stations pay more for each one their owner has, and utilities pay a multiple of the dice. Income Tax and Luxury Tax pay the bank.',
+      'In jail you may pay $50, roll for doubles, or roll a failed third time and pay then. The Fortune squares do nothing yet.',
+      'A mortgage pays you half the price and stops the rent; lifting it costs the loan plus a tenth. You cannot mortgage a colour while any of its streets has houses.',
+      'When you owe more than you hold, buildings are sold back and properties mortgaged for you. If that is still not enough, you are bankrupt and everything goes to whoever you owed.',
+      'The last player standing wins. After 100 rounds the player with the most wealth (cash, properties and buildings) wins.',
+      'Left out for now: trading, auctions and the Fortune cards.',
+    ],
+  },
   dominoes: {
     title: 'Dominoes',
     how: [

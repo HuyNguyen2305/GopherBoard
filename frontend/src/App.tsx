@@ -69,12 +69,12 @@ export default function App() {
   const choose = (t: GameType) => {
     setType(t)
     setInvite([])
-    const multi = t === 'parcheesi' || t === 'dominoes'
+    const multi = t === 'parcheesi' || t === 'dominoes' || t === 'estates'
     if (multi) setMode((m) => (m === 'match' ? 'ai' : m)) // strangers are matched for two-player games only
     setColor((c) => (multi ? (SEATS.includes(c) ? c : 'red') : SEATS.includes(c) ? 'white' : c))
   }
 
-  const multi = type === 'parcheesi' || type === 'dominoes' // more than two seats
+  const multi = type === 'parcheesi' || type === 'dominoes' || type === 'estates' // more than two seats
   const limit = multi ? 3 : 1
   const toggle = (id: string) =>
     setInvite((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : limit === 1 ? [id] : [...cur, id].slice(0, limit)))
@@ -169,7 +169,7 @@ export default function App() {
           <fieldset>
             <legend className="caps">The shelf</legend>
             <div className="shelf-row">
-              <label className="box">
+              <label className="box g-chess">
                 <input type="radio" name="game" checked={type === 'chess'} onChange={() => choose('chess')} />
                 <span className="cover">
                   <span className="art"><Piece piece="wN" size={92} /></span>
@@ -177,7 +177,7 @@ export default function App() {
                   <i>against Stockfish</i>
                 </span>
               </label>
-              <label className="box">
+              <label className="box g-checkers">
                 <input type="radio" name="game" checked={type === 'checkers'} onChange={() => choose('checkers')} />
                 <span className="cover">
                   <span className="art" aria-hidden="true"><span className="disc b" /><span className="disc w" /></span>
@@ -185,7 +185,7 @@ export default function App() {
                   <i>Go minimax</i>
                 </span>
               </label>
-              <label className="box">
+              <label className="box g-parcheesi">
                 <input type="radio" name="game" checked={type === 'parcheesi'} onChange={() => choose('parcheesi')} />
                 <span className="cover">
                   <span className="art" aria-hidden="true">
@@ -195,7 +195,7 @@ export default function App() {
                   <i>two to four players</i>
                 </span>
               </label>
-              <label className="box">
+              <label className="box g-connect4">
                 <input type="radio" name="game" checked={type === 'connect4'} onChange={() => choose('connect4')} />
                 <span className="cover">
                   <span className="art" aria-hidden="true">
@@ -208,7 +208,7 @@ export default function App() {
                   <i>Go minimax</i>
                 </span>
               </label>
-              <label className="box">
+              <label className="box g-dominoes">
                 <input type="radio" name="game" checked={type === 'dominoes'} onChange={() => choose('dominoes')} />
                 <span className="cover">
                   <span className="art" aria-hidden="true">
@@ -216,6 +216,14 @@ export default function App() {
                   </span>
                   <b>Dominoes</b>
                   <i>two to four players</i>
+                </span>
+              </label>
+              <label className="box g-estates">
+                <input type="radio" name="game" checked={type === 'estates'} onChange={() => choose('estates')} />
+                <span className="cover">
+                  <span className="art" aria-hidden="true"><span className="emini"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M3 12 12 4l9 8M6 10.500V20h12v-9.500" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" /></svg></span></span>
+                  <b>Estates</b>
+                  <i>buy, build, bankrupt</i>
                 </span>
               </label>
             </div>
@@ -233,7 +241,7 @@ export default function App() {
           <div className="row">
           {mode === 'friends' ? (
             <>
-              {type === 'parcheesi' ? horsePicker : type === 'dominoes' ? null : colourPicker}
+              {type === 'parcheesi' ? horsePicker : type === 'dominoes' || type === 'estates' ? null : colourPicker}
               {picker}
             </>
           ) : mode === 'match' ? (

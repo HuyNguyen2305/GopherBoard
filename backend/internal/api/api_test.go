@@ -16,6 +16,7 @@ import (
 
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/checkers"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/connect4"
+	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/estates"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/dominoes"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/game"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/matchmaker"
@@ -33,7 +34,7 @@ func newRouterSvc(t *testing.T) (*gin.Engine, *game.Service) {
 	gin.SetMode(gin.TestMode)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	svc := game.NewService(store.NewMemoryStore(), game.NewHub(), game.Config{AITimeout: 100 * time.Millisecond, MaxConcurrentAI: 2}, checkers.New(4), dominoes.New(), connect4.New(4))
+	svc := game.NewService(store.NewMemoryStore(), game.NewHub(), game.Config{AITimeout: 100 * time.Millisecond, MaxConcurrentAI: 2}, checkers.New(4), dominoes.New(), connect4.New(4), estates.New())
 	soc := social.NewService(social.NewMemoryStore(), []byte("test-secret"))
 	mm := matchmaker.New(ctx, soc.Online, func(matchmaker.Pair) {})
 	return NewRouter(svc, soc, mm, nil), svc
@@ -277,5 +278,36 @@ func TestConnectFourPlaysAgainstTheAI(t *testing.T) {
 	alice, _ := signUp(t, r, "alice")
 	if code, _, _ := call(r, "POST", "/api/queue", `{"game":"connect4"}`, alice); code >= 300 {
 		t.Fatalf("joining the connect4 queue: %d", code)
+	}
+}
+
+// An estates game runs through the API: the human rolls on their turn, the AIs answer in the
+// background, and the position sent to the browser never carries the dice generator.
+func TestEstatesPlaysAgainstTheAI(t *testing.T) {
+	r := newRouter(t)
+	code, body, _ := call(r, "POST", "/api/games", `{"type":"estates","humanColor":"red","opponents":2}`, "")
+	var g struct {
+		ID, Token, Position string
+	}
+	_ = json.Unmarshal([]byte(body), &g)
+	if code != 201 || !strings.Contains(g.Position, `"rng":0`) {
+		t.Fatalf("create: %d %s", code, body)
+	}
+	rolled := false
+	for i := 0; i < 150 && !rolled; i++ {
+		time.Sleep(20 * time.Millisecond)
+		_, body, _ = call(r, "GET", "/api/games/"+g.ID, "", "", "X-Player-Token", g.Token)
+		var cur struct{ Turn string }
+		_ = json.Unmarshal([]byte(body), &cur)
+		if cur.Turn != "red" {
+			continue // the AIs are still playing
+		}
+		if code, body, _ := call(r, "POST", "/api/games/"+g.ID+"/moves", `{"move":"roll"}`, "", "X-Player-Token", g.Token); code != 200 {
+			t.Fatalf("roll: %d %s", code, body)
+		}
+		rolled = true
+	}
+	if !rolled {
+		t.Fatal("it never became the human's turn")
 	}
 }

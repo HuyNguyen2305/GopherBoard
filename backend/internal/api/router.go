@@ -60,11 +60,11 @@ func NewRouter(svc *game.Service, soc *social.Service, mm *matchmaker.Matcher, a
 }
 
 type createGameRequest struct {
-	Type       engine.GameType `json:"type" binding:"required,oneof=chess checkers parcheesi dominoes connect4"`
+	Type       engine.GameType `json:"type" binding:"required,oneof=chess checkers parcheesi dominoes connect4 estates"`
 	HumanColor engine.Color    `json:"humanColor"`
 	Name       string          `json:"name" binding:"max=40"`
 	Elo        int             `json:"elo" binding:"min=0,max=3190"`       // 0 = full strength
-	Opponents  int             `json:"opponents" binding:"min=0,max=3"`    // parcheesi only: 1 to 3 AIs
+	Opponents  int             `json:"opponents" binding:"min=0,max=3"`    // parcheesi, dominoes, estates: 1 to 3 AIs
 	Invite     []string        `json:"invite" binding:"max=3,dive,max=40"` // ids of friends to invite
 }
 

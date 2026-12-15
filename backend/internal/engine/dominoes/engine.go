@@ -15,6 +15,7 @@ var (
 	_ engine.Engine    = Engine{}
 	_ engine.MultiSeat = Engine{}
 	_ engine.Private   = Engine{}
+	_ engine.Brisk     = Engine{}
 )
 
 func New() Engine { return Engine{} }
@@ -174,3 +175,6 @@ func count(tiles string) string {
 	}
 	return fmt.Sprintf("#%d", len(strings.Fields(tiles)))
 }
+
+// Brisk: drawing is not a considered reply, and an AI can draw a dozen tiles in a row.
+func (Engine) Brisk(move string) bool { return move == drawMove }

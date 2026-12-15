@@ -1,0 +1,322 @@
+package estates
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine"
+)
+
+func unmortgageCost(sq int) int { return (Board[sq].Price/2*11 + 9) / 10 } // the mortgage plus 10%, rounded up
+
+// ---- what a player may do with their properties ----
+
+func (s *State) canBuild(sq int) bool {
+	b, p := Board[sq], s.Owner[sq]
+	if b.Kind != KProp || p != s.Turn || !s.ownsGroup(p, b.Group) || s.groupMortgaged(b.Group) {
+		return false
+	}
+	lo, _ := s.houseRange(b.Group)
+	return s.Houses[sq] < 5 && s.Houses[sq] == lo && s.Cash[p] >= b.House // building evenly: always on a street with the fewest
+}
+
+func (s *State) canSell(sq int) bool {
+	b := Board[sq]
+	if b.Kind != KProp || s.Owner[sq] != s.Turn || s.Houses[sq] == 0 {
+		return false
+	}
+	_, hi := s.houseRange(b.Group)
+	return s.Houses[sq] == hi
+}
+
+func (s *State) canMortgage(sq int) bool {
+	b := Board[sq]
+	if s.Owner[sq] != s.Turn || s.Mort[sq] || b.Price == 0 {
+		return false
+	}
+	if b.Kind == KProp {
+		_, hi := s.houseRange(b.Group)
+		return hi == 0 // no street of the colour may have houses
+	}
+	return true
+}
+
+func (s *State) canUnmortgage(sq int) bool {
+	return s.Owner[sq] == s.Turn && s.Mort[sq] && s.Cash[s.Turn] >= unmortgageCost(sq)
+}
+
+// canSpend is true when there is something worth staying in the turn for: a house to build or a mortgage to lift.
+func (s *State) canSpend() bool {
+	for sq := 0; sq < Squares; sq++ {
+		if s.canBuild(sq) || s.canUnmortgage(sq) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *State) options() []string {
+	var m []string
+	for sq := 0; sq < Squares; sq++ {
+		if s.Owner[sq] != s.Turn {
+			continue
+		}
+		for _, o := range []struct {
+			verb string
+			ok   bool
+		}{{"build", s.canBuild(sq)}, {"sell", s.canSell(sq)}, {"mortgage", s.canMortgage(sq)}, {"unmortgage", s.canUnmortgage(sq)}} {
+			if o.ok {
+				m = append(m, o.verb+":"+strconv.Itoa(sq))
+			}
+		}
+	}
+	return m
+}
+
+func (s *State) legal() []string {
+	if s.over() {
+		return nil
+	}
+	p := s.Turn
+	var m []string
+	switch s.Phase {
+	case phaseLand:
+		if s.Cash[p] >= Board[s.Pos[p]].Price {
+			m = append(m, "buy")
+		}
+		return append(m, "pass")
+	case phaseRoll:
+		m = append(m, "roll")
+		if s.Jail[p] > 0 && s.Cash[p] >= jailFine {
+			m = append(m, "jail-pay")
+		}
+	case phaseAfter:
+		m = append(m, "end")
+	}
+	return append(m, s.options()...)
+}
+
+// ---- money ----
+
+// houseToSell picks the street whose house the bank buys back first when a debt must be raised: the most built-up one.
+func (s *State) houseToSell(p int) int {
+	best := -1
+	for sq := 0; sq < Squares; sq++ {
+		b := Board[sq]
+		if s.Owner[sq] != p || s.Houses[sq] == 0 {
+			continue
+		}
+		if _, hi := s.houseRange(b.Group); s.Houses[sq] == hi && (best < 0 || s.Houses[sq] > s.Houses[best]) {
+			best = sq
+		}
+	}
+	return best
+}
+
+// raise sells houses (half price) and then mortgages properties, cheapest first,
+// until p holds `need` or has nothing left to sell.
+func (s *State) raise(p, need int) {
+	for s.Cash[p] < need {
+		if sq := s.houseToSell(p); sq >= 0 {
+			s.Houses[sq]--
+			s.Cash[p] += Board[sq].House / 2
+			continue
+		}
+		pick := -1
+		for sq := 0; sq < Squares; sq++ {
+			if s.Owner[sq] == p && !s.Mort[sq] && Board[sq].Price > 0 && (pick < 0 || Board[sq].Price < Board[pick].Price) {
+				pick = sq
+			}
+		}
+		if pick < 0 {
+			return
+		}
+		s.Mort[pick] = true
+		s.Cash[p] += Board[pick].Price / 2
+	}
+}
+
+// pay moves amount from player p to `to` (a seat, or -1 for the bank). A player who cannot pay
+// has their buildings sold and properties mortgaged first; if that is still not enough they go
+// bankrupt: everything they have passes to the creditor (or back to the bank). It reports bankruptcy.
+func (s *State) pay(p, to, amount int) bool {
+	if s.Cash[p] < amount {
+		s.raise(p, amount)
+	}
+	if s.Cash[p] >= amount {
+		s.Cash[p] -= amount
+		if to >= 0 {
+			s.Cash[to] += amount
+		}
+		return false
+	}
+	if to >= 0 {
+		s.Cash[to] += s.Cash[p]
+	}
+	s.Cash[p] = 0
+	for sq, o := range s.Owner {
+		if o != p {
+			continue
+		}
+		s.Houses[sq] = 0
+		if to >= 0 {
+			s.Owner[sq] = to // a mortgaged property stays mortgaged in its new hands
+		} else {
+			s.Owner[sq], s.Mort[sq] = -1, false
+		}
+	}
+	s.Out[p] = true
+	return true
+}
+
+// ---- the turn ----
+
+// endTurn hands the dice to the next player still in the game.
+func (s *State) endTurn() {
+	s.Doubles, s.Phase = 0, phaseRoll
+	if s.over() {
+		return
+	}
+	for {
+		s.Turn = (s.Turn + 1) % len(s.Seats)
+		if s.Turn == 0 {
+			s.Round++
+		}
+		if !s.Out[s.Turn] {
+			return
+		}
+	}
+}
+
+// settle decides what comes after a roll has been dealt with: roll again after doubles, stay to spend, or end the turn.
+func (s *State) settle() {
+	switch {
+	case s.Doubles > 0 && s.Jail[s.Turn] == 0:
+		s.Phase = phaseRoll
+	case s.canSpend():
+		s.Phase = phaseAfter
+	default:
+		s.endTurn()
+	}
+}
+
+func (s *State) sendToJail() {
+	p := s.Turn
+	s.Pos[p], s.Jail[p] = jailSquare, 1
+	s.endTurn()
+}
+
+func (s *State) move(steps int) {
+	p := s.Turn
+	at := s.Pos[p] + steps
+	if at >= Squares {
+		s.Cash[p] += goPay // passing or landing on Go
+		at -= Squares
+	}
+	s.Pos[p] = at
+}
+
+// land deals with the square the current player has just reached.
+func (s *State) land() {
+	p := s.Turn
+	sq := s.Pos[p]
+	b := Board[sq]
+	switch b.Kind {
+	case KGoJail:
+		s.sendToJail()
+		return
+	case KTax:
+		if s.pay(p, -1, b.Tax) {
+			s.endTurn()
+			return
+		}
+	case KProp, KRail, KUtil:
+		switch o := s.Owner[sq]; {
+		case o < 0:
+			if s.Cash[p] >= b.Price {
+				s.Phase = phaseLand
+				return
+			}
+		case o != p:
+			if s.pay(p, o, s.rent(sq)) {
+				s.endTurn()
+				return
+			}
+		}
+	}
+	s.settle()
+}
+
+func (s *State) roll() {
+	p := s.Turn
+	d1, d2 := s.die(), s.die()
+	s.Dice = [2]int{d1, d2}
+	double := d1 == d2
+	switch {
+	case s.Jail[p] > 0 && double:
+		s.Jail[p] = 0 // doubles free you, but earn no extra roll
+	case s.Jail[p] > 0 && s.Jail[p] < maxJail:
+		s.Jail[p]++
+		s.endTurn()
+		return
+	case s.Jail[p] > 0: // the third try failed: pay the fine and move
+		s.Jail[p] = 0
+		if s.pay(p, -1, jailFine) {
+			s.endTurn()
+			return
+		}
+	case double:
+		if s.Doubles++; s.Doubles == 3 {
+			s.sendToJail() // a third double in a row
+			return
+		}
+	default:
+		s.Doubles = 0
+	}
+	s.move(d1 + d2)
+	s.land()
+}
+
+// apply plays one move, which must be legal.
+func (s *State) apply(move string) error {
+	if !slices.Contains(s.legal(), move) {
+		return fmt.Errorf("%w: %q", engine.ErrIllegalMove, move)
+	}
+	p := s.Turn
+	verb, arg, _ := strings.Cut(move, ":")
+	sq, _ := strconv.Atoi(arg)
+	switch verb {
+	case "roll":
+		s.roll()
+	case "jail-pay":
+		s.pay(p, -1, jailFine)
+		s.Jail[p] = 0
+	case "buy":
+		at := s.Pos[p]
+		s.Cash[p] -= Board[at].Price
+		s.Owner[at] = p
+		s.settle()
+	case "pass":
+		s.settle()
+	case "end":
+		s.endTurn()
+	case "build":
+		s.Cash[p] -= Board[sq].House
+		s.Houses[sq]++
+	case "sell":
+		s.Houses[sq]--
+		s.Cash[p] += Board[sq].House / 2
+	case "mortgage":
+		s.Mort[sq] = true
+		s.Cash[p] += Board[sq].Price / 2
+	case "unmortgage":
+		s.Mort[sq] = false
+		s.Cash[p] -= unmortgageCost(sq)
+	}
+	if s.Phase == phaseAfter && !s.over() && !s.canSpend() && s.Turn == p {
+		s.endTurn() // nothing left to spend on: no need to ask
+	}
+	return nil
+}

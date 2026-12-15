@@ -5,6 +5,7 @@ import { CheckersBoard } from './CheckersBoard'
 import { ChessGame } from './ChessGame'
 import { Connect4Table } from './Connect4Game'
 import { DominoesTable } from './DominoesGame'
+import { EstatesTable } from './EstatesGame'
 import { ParcheesiTable } from './ParcheesiGame'
 import { Waiting } from './Waiting'
 import { Piece } from './Piece'
@@ -31,7 +32,7 @@ export function GameView({ id, onExit, onPick }: { id: string; onExit: () => voi
   // Replaying them also tells what each side has taken (a promotion would fool a piece count).
   const { names, taken } = useMemo(() => {
     const taken: Record<Color, Captured> = { white: {}, black: {} }
-    if (!game || game.type === 'parcheesi' || game.type === 'dominoes' || game.type === 'connect4') return { names: [], taken } // these have their own log
+    if (!game || game.type === 'parcheesi' || game.type === 'dominoes' || game.type === 'connect4' || game.type === 'estates') return { names: [], taken } // these have their own log
     if (game.type !== 'chess') {
       for (const m of game.moves) taken[m.by as Color].m = (taken[m.by as Color].m ?? 0) + m.move.split('x').length - 1
       return { names: game.moves.map((m) => m.move), taken }
@@ -47,7 +48,7 @@ export function GameView({ id, onExit, onPick }: { id: string; onExit: () => voi
 
   // Checkers needs the server's legal moves (mandatory captures, multi-jumps).
   const position = game?.position
-  const needLegal = (game?.type === 'checkers' || game?.type === 'parcheesi' || game?.type === 'dominoes') && myTurn
+  const needLegal = (game?.type === 'checkers' || game?.type === 'parcheesi' || game?.type === 'dominoes' || game?.type === 'estates') && myTurn
   useEffect(() => {
     if (!needLegal || !position) return
     let cancelled = false
@@ -88,6 +89,22 @@ export function GameView({ id, onExit, onPick }: { id: string; onExit: () => voi
     return (
       <Shell active="connect4" onHome={onExit} onPick={onPick}>
         <Connect4Table game={game} humanColor={seat} myTurn={myTurn} error={error} play={play} onExit={onExit} />
+      </Shell>
+    )
+  }
+
+  if (game.type === 'estates') {
+    return (
+      <Shell active="estates" onHome={onExit} onPick={onPick}>
+        <EstatesTable
+          game={game}
+          humanColor={seat}
+          myTurn={myTurn}
+          legal={legal.position === game.position ? legal.moves : []}
+          error={error}
+          play={play}
+          onExit={onExit}
+        />
       </Shell>
     )
   }

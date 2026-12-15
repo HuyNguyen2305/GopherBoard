@@ -72,3 +72,13 @@ The data is small and mostly about users, so a plain document store is enough. *
 - Collections: `users` (one document per account: username, salt, hash, `friends`, incoming `requests` and game `invites` embedded) and `games` (one document per game, seats carry `userId`).
 - Already written but **never run against a live MongoDB**: `store.MongoStore` (games) and `social.MongoStore` (users, unique index on `key`). First job when connecting: `docker compose up -d mongo`, set `MONGO_URI`, play through sign-up, friends, an invitation and a match, and check the indexes.
 - Things to revisit at that point: friend and invite changes are `read-modify-write` guarded by one process-wide mutex in `social.Service`, so with more than one server instance they need Mongo atomic updates (`$addToSet`, `$pull`) or transactions; the matchmaking queue and the event streams are in memory (single instance); sessions are stateless, so they need only a fixed `SESSION_SECRET`; abandoned "waiting for friends" games could get a TTL index.
+
+## Estates (the Monopoly-style game)
+- Own board and names on purpose: "Monopoly" and its streets are trademarks. Board data is `engine/estates/board.go`; the frontend will need a copy (`frontend/src/estates.ts`), keep both in step.
+- The position is JSON (`State`). Dice come from splitmix64 seeded in the position (`rng`), so `Apply` is pure and a game replays exactly. `View` zeroes `rng`: the browser must never see the next roll.
+- Debts are settled automatically (houses sold at half, then properties mortgaged, then bankruptcy to the creditor or the bank). There is no "raise money" screen in version 1.
+- Left out on purpose: trading, auctions, Chance and Community Chest (their squares are inert "Fortune"), a house supply limit, the 10% fee when a bankrupt player's mortgaged streets change hands.
+- `engine.Brisk` lets an engine say which AI moves need no thinking pause (estates: everything but `roll`; dominoes: `draw`).
+- Estates UI: the board is a CSS grid (`GRID` in `estates.ts`, corners 1.55 wide) sized in `cqw` (the board is a size container), so text scales with it. Under 560 px of board the names and prices are hidden and only bands, glyphs and tokens remain; the deed then appears under the board (`.estage-below`), not in the middle (`.estage-in`). The same `stage` element is rendered in both places and CSS hides one.
+- A `<button>` defaults to `align-items: flex-start` in Chrome, which collapsed the flex children of a square to zero width. `.sq` sets `align-items: stretch`.
+- The Estates log is built in the browser from consecutive positions; the server keeps no events. A burst of two moves in one update is skipped, not guessed.

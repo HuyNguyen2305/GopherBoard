@@ -424,8 +424,9 @@ func (s *Service) playAI(id string) error {
 	start := time.Now()
 	res, searchErr := e.BestMove(engine.WithElo(searchCtx, g.Elo), g.Position)
 	// Answer about aiDelay after the human's move, not instantly and not late.
-	// A draw is not a thought-out reply, and an AI can draw a dozen tiles in a row: do not make each wait.
-		if wait := s.aiDelay - time.Since(start); wait > 0 && res.Move != "draw" {
+	// Some moves (a drawn tile, buying a property) are no considered reply: do not make each wait.
+	brisk, _ := e.(engine.Brisk)
+	if wait := s.aiDelay - time.Since(start); wait > 0 && (brisk == nil || !brisk.Brisk(res.Move)) {
 		select {
 		case <-time.After(wait):
 		case <-ctx.Done():
