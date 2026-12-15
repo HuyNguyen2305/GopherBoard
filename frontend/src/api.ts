@@ -1,4 +1,4 @@
-export type GameType = 'chess' | 'checkers' | 'parcheesi'
+export type GameType = 'chess' | 'checkers' | 'parcheesi' | 'dominoes'
 export type Color = 'white' | 'black'
 /** Anyone who can sit at a table: chess and checkers use white/black, Parcheesi four colours. */
 export type Seat = Color | 'red' | 'blue' | 'yellow' | 'green'
@@ -69,6 +69,7 @@ export const getSeat = (id: string): MySeat | null => {
     return null
   }
 }
+const seatHeaders = (id: string) => ({ 'Content-Type': 'application/json', 'X-Player-Token': getSeat(id)?.token ?? '' })
 const saveSeat = (id: string, g: Seated) => localStorage.setItem(seatKey(id), JSON.stringify({ color: g.you, token: g.token }))
 
 /** What creating or joining returns: the game plus the seat the caller now holds. */
@@ -80,12 +81,13 @@ export const api = {
     saveSeat(g.id, g)
     return g
   },
-  getGame: (id: string) => request<Game>(`/games/${id}`),
-  legalMoves: (id: string) => request<{ moves: string[] }>(`/games/${id}/legal-moves`),
+  // The token lets the server show this browser its own hand (dominoes); without it every hand is hidden.
+  getGame: (id: string) => request<Game>(`/games/${id}`, { headers: seatHeaders(id) }),
+  legalMoves: (id: string) => request<{ moves: string[] }>(`/games/${id}/legal-moves`, { headers: seatHeaders(id) }),
   move: (id: string, move: string) =>
     request<Game>(`/games/${id}/moves`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Player-Token': getSeat(id)?.token ?? '' },
+      headers: seatHeaders(id),
       body: JSON.stringify({ move }),
     }),
 }
@@ -98,7 +100,7 @@ export function watchGame(id: string, onUpdate: (g: Game) => void, onThinking: (
   let stopped = false
   let retry: ReturnType<typeof setTimeout>
   const connect = () => {
-    ws = new WebSocket(`${proto}://${location.host}/api/games/${id}/ws`)
+    ws = new WebSocket(`${proto}://${location.host}/api/games/${id}/ws?token=${encodeURIComponent(getSeat(id)?.token ?? '')}`)
     ws.onmessage = (e) => {
       const msg = JSON.parse(e.data)
       if ('candidates' in msg) onThinking(msg as CandidateUpdate)

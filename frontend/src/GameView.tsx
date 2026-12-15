@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api, type Color, type GameType } from './api'
 import { CheckersBoard } from './CheckersBoard'
 import { ChessGame } from './ChessGame'
+import { DominoesTable } from './DominoesGame'
 import { ParcheesiTable } from './ParcheesiGame'
 import { Waiting } from './Waiting'
 import { Piece } from './Piece'
@@ -29,7 +30,7 @@ export function GameView({ id, onExit, onPick }: { id: string; onExit: () => voi
   // Replaying them also tells what each side has taken (a promotion would fool a piece count).
   const { names, taken } = useMemo(() => {
     const taken: Record<Color, Captured> = { white: {}, black: {} }
-    if (!game || game.type === 'parcheesi') return { names: [], taken } // Parcheesi has its own log
+    if (!game || game.type === 'parcheesi' || game.type === 'dominoes') return { names: [], taken } // these have their own log
     if (game.type !== 'chess') {
       for (const m of game.moves) taken[m.by as Color].m = (taken[m.by as Color].m ?? 0) + m.move.split('x').length - 1
       return { names: game.moves.map((m) => m.move), taken }
@@ -45,7 +46,7 @@ export function GameView({ id, onExit, onPick }: { id: string; onExit: () => voi
 
   // Checkers needs the server's legal moves (mandatory captures, multi-jumps).
   const position = game?.position
-  const needLegal = (game?.type === 'checkers' || game?.type === 'parcheesi') && myTurn
+  const needLegal = (game?.type === 'checkers' || game?.type === 'parcheesi' || game?.type === 'dominoes') && myTurn
   useEffect(() => {
     if (!needLegal || !position) return
     let cancelled = false
@@ -78,6 +79,22 @@ export function GameView({ id, onExit, onPick }: { id: string; onExit: () => voi
     return (
       <Shell active={game.type} onHome={onExit} onPick={onPick}>
         <Waiting game={game} onExit={onExit} />
+      </Shell>
+    )
+  }
+
+  if (game.type === 'dominoes') {
+    return (
+      <Shell active="dominoes" onHome={onExit} onPick={onPick}>
+        <DominoesTable
+          game={game}
+          humanColor={seat}
+          myTurn={myTurn}
+          legal={legal.position === game.position ? legal.moves : []}
+          error={error}
+          play={play}
+          onExit={onExit}
+        />
       </Shell>
     )
   }
