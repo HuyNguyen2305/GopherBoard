@@ -225,7 +225,7 @@ func (s *Server) inviteRespond(c *gin.Context) {
 }
 
 type queueBody struct {
-	Game engine.GameType `json:"game" binding:"required,oneof=chess checkers"`
+	Game engine.GameType `json:"game" binding:"required,oneof=chess checkers connect4"`
 }
 
 func (s *Server) queueJoin(c *gin.Context) {

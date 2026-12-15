@@ -60,7 +60,7 @@ func NewRouter(svc *game.Service, soc *social.Service, mm *matchmaker.Matcher, a
 }
 
 type createGameRequest struct {
-	Type       engine.GameType `json:"type" binding:"required,oneof=chess checkers parcheesi dominoes"`
+	Type       engine.GameType `json:"type" binding:"required,oneof=chess checkers parcheesi dominoes connect4"`
 	HumanColor engine.Color    `json:"humanColor"`
 	Name       string          `json:"name" binding:"max=40"`
 	Elo        int             `json:"elo" binding:"min=0,max=3190"`       // 0 = full strength

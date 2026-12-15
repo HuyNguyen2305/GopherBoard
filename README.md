@@ -1,6 +1,6 @@
 # GopherBoard
 
-Play chess, checkers, Parcheesi and dominoes against an AI in the browser. The backend is Go, and
+Play chess, checkers, Parcheesi, dominoes and Connect Four against an AI in the browser. The backend is Go, and
 the point of the project is practising Go concurrency: goroutines, channels,
 worker pools, `context` deadlines and the race detector.
 
@@ -45,7 +45,10 @@ reports an error.
 | `STOCKFISH_PATH` | `stockfish` | Stockfish binary |
 | `STOCKFISH_POOL` | CPUs / 2 | Number of Stockfish processes |
 | `STOCKFISH_DEPTH` | `10` | Depth of each candidate-move search |
+| `STOCKFISH_HASH_MB` | `32` | Memory in MB for each Stockfish process |
+| `SESSION_SECRET` | random each start | Signs the sign-in cookies. Set it, or everyone is signed out whenever the server restarts |
 | `CHECKERS_MAX_DEPTH` | `14` | Max iterative-deepening depth for checkers |
+| `CONNECT4_MAX_DEPTH` | `8` | Max iterative-deepening depth for Connect Four (the AI timeout usually stops it first; raise it for a harder opponent) |
 | `AI_TIMEOUT_MS` | `1000` | Time the AI gets per move |
 | `AI_DELAY_MS` | `1000` | The AI never answers sooner than this after your move |
 | `MAX_CONCURRENT_AI` | CPUs | How many games can run an AI search at once |
@@ -55,7 +58,7 @@ reports an error.
 
 | Method | Path | Body | Notes |
 | --- | --- | --- | --- |
-| `POST` | `/api/games` | `{"type":"chess"\|"checkers"\|"parcheesi"\|"dominoes","humanColor":"white"\|"black"\|"red"\|"blue"\|"yellow"\|"green","elo":1320-3190,"opponents":1-3,"invite":["friend id", ...],"name":"..."}` | Creates a game vs the AI. `elo` is optional (chess only): 800-3190, where 1320-3190 is Stockfish's own `UCI_Elo` scale and 800-1319 is its weakest setting plus random slips; `0`, absent or `3190` means full strength |
+| `POST` | `/api/games` | `{"type":"chess"\|"checkers"\|"parcheesi"\|"dominoes"\|"connect4","humanColor":"white"\|"black"\|"red"\|"blue"\|"yellow"\|"green","elo":1320-3190,"opponents":1-3,"invite":["friend id", ...],"name":"..."}` | Creates a game vs the AI. `elo` is optional (chess only): 800-3190, where 1320-3190 is Stockfish's own `UCI_Elo` scale and 800-1319 is its weakest setting plus random slips; `0`, absent or `3190` means full strength |
 | `GET` | `/api/games` | | Latest 50 games |
 | `GET` | `/api/games/:id` | | One game |
 | `GET` | `/api/games/:id/legal-moves` | | Chess: UCI (`e2e4`). Checkers: `9-13`, `9x18x27` |

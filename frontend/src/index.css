@@ -54,7 +54,7 @@ p { margin: 0; text-wrap: pretty; }
 .tab.soon { font-style: italic; opacity: 0.8; }
 
 /* ---- lobby: a shelf of game boxes ---- */
-.lobby { max-width: 860px; margin: 0 auto; padding: 1.2rem 2rem 0; display: grid; gap: 1.1rem; min-height: calc(100dvh - 76px); align-content: start; }
+.lobby { max-width: 980px; margin: 0 auto; padding: 1.2rem 2rem 0; display: grid; gap: 1.1rem; min-height: calc(100dvh - 76px); align-content: start; }
 .lobby h1 { font-size: clamp(2.4rem, 6vw, 3.6rem); line-height: 1; color: var(--cream); }
 .lobby .intro p { margin-top: 0.5rem; max-width: 62ch; font-size: 1.15rem; color: var(--cream-dim); }
 .lobby form { display: grid; gap: 1.1rem; min-height: 100%; grid-template-rows: auto auto auto 1fr auto; }
@@ -62,7 +62,7 @@ p { margin: 0; text-wrap: pretty; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 legend { padding: 0; margin-bottom: 0.9rem; color: var(--gilt); }
 
-.shelf-row { display: flex; gap: 1.6rem; align-items: flex-end; flex-wrap: wrap; padding: 0 0.5rem; }
+.shelf-row { display: flex; gap: 1.3rem; align-items: flex-end; flex-wrap: wrap; padding: 0 0.5rem; }
 .box { position: relative; width: 160px; }
 .box input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
 .cover {
@@ -288,7 +288,7 @@ legend { padding: 0; margin-bottom: 0.9rem; color: var(--gilt); }
 
 .lobby > .deal { justify-self: start; }
 
-@media (max-width: 600px) { .top { flex-wrap: wrap; gap: 0.5rem 1rem; padding: 0.8rem 1rem; } .top nav { gap: 1rem; } .tab.soon { display: none; }  }
+@media (max-width: 600px) { .top { flex-wrap: wrap; gap: 0.5rem 1rem; padding: 0.8rem 1rem; } .top nav { flex-wrap: wrap; gap: 0.3rem 1rem; margin-left: 0; } .tab.soon { display: none; }  }
 
 /* ---- how to play: a button under the scorebook and the sheet it opens ---- */
 .howto { margin-top: auto; margin-bottom: 6px; font: italic 400 1.15rem var(--head); color: var(--gilt); background: none; border: 1px solid var(--gilt-dim); border-radius: 3px; min-height: 44px; padding: 0 1.2rem; cursor: pointer; transition: transform 160ms var(--ease-out), background-color 160ms; }
@@ -442,3 +442,59 @@ legend { padding: 0; margin-bottom: 0.9rem; color: var(--gilt); }
 .dom .rack li { animation: dt-in 220ms var(--ease-out) both; }
 .baize .laid { position: relative; }
 .rt { user-select: none; -webkit-user-select: none; }
+
+/* ---- connect four: an oak board with round holes, discs behind it ---- */
+:root { --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='560'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004 0.17' numOctaves='4' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.75 0 0 0 0.27 0.5 0 0 0 0.1 0.2 0 0 0 0.03 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='640' height='560' filter='url(%23w)'/%3E%3C/svg%3E"); } /* wood grain: stretched fractal noise, brown */
+.page.c4page { grid-template-columns: minmax(200px, 1fr) minmax(0, 700px) minmax(200px, 1fr); }
+@media (max-width: 1160px) { .page.c4page { grid-template-columns: minmax(0, 700px); } }
+.board-frame.c4frame { background: var(--felt); padding: 8px 10px 12px; border-color: #a06a33; }
+.c4 { position: relative; aspect-ratio: 1; /* seven rows of cells: the hopper on top and the six of the board */ }
+.c4-back, .c4-discs, .c4-face, .c4-rim { position: absolute; left: 0; right: 0; top: calc(100% / 7); bottom: 0; }
+.c4-back { border-radius: 8px; background: #190a08; }
+.c4-discs { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(6, 1fr); }
+.c4-discs .cell { display: grid; place-items: center; }
+.c4-face { border-radius: 8px; border: 1px solid rgba(255, 238, 200, 0.55);
+  background:
+    linear-gradient(115deg, rgba(255, 240, 200, 0.2) 0%, transparent 36%, transparent 68%, rgba(60, 25, 0, 0.26) 100%),
+    radial-gradient(ellipse 64px 26px at 13% 21%, rgba(86, 42, 10, 0.6), rgba(110, 58, 18, 0.22) 55%, transparent 74%),
+    radial-gradient(ellipse 52px 22px at 84% 72%, rgba(86, 42, 10, 0.5), rgba(110, 58, 18, 0.18) 55%, transparent 74%),
+    var(--grain) 0 0 / 640px 560px,
+    linear-gradient(160deg, #cf9450, #a96d30);
+  box-shadow: inset 0 2px 0 rgba(255, 238, 200, 0.6), inset 0 -3px 0 rgba(70, 30, 0, 0.35), 0 10px 14px -6px rgba(0, 0, 0, 0.6);
+  -webkit-mask: radial-gradient(circle at center, transparent 0 39%, #000 40%) 0 0 / calc(100% / 7) calc(100% / 6); mask: radial-gradient(circle at center, transparent 0 39%, #000 40%) 0 0 / calc(100% / 7) calc(100% / 6); }
+.c4-rim { pointer-events: none; background: radial-gradient(circle at center, transparent 0 38%, rgba(0, 0, 0, 0.55) 39.5%, rgba(255, 220, 170, 0.32) 41%, transparent 42.5%) 0 0 / calc(100% / 7) calc(100% / 6); }
+.c4-cols { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7, 1fr); }
+.c4-col { position: relative; padding: 0; background: none; border: 0; border-radius: 8px; cursor: default; transition: background-color 140ms; }
+.c4-col.on { cursor: pointer; }
+.c4-col:focus-visible { outline: 3px solid var(--gilt); outline-offset: -3px; }
+.c4-col .ghost { position: absolute; top: calc(100% / 7 * 0.1); left: 10%; width: 80%; opacity: 0; transition: opacity 120ms; }
+@media (hover: hover) and (pointer: fine) { .c4-col.on:hover { background: rgba(217, 176, 98, 0.1); } .c4-col.on:hover .ghost { opacity: 0.85; } }
+.c4-col.on:focus-visible .ghost { opacity: 0.85; }
+.c4-col:active .ghost { transform: scale(0.96); }
+
+.d4 { display: block; width: 80%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 3px 4px rgba(0, 0, 0, 0.45); }
+.d4.red { background: radial-gradient(circle at 34% 28%, #ffa08c 0, #f4503c 45%, #cc2a1d 72%, #94170f); }
+.d4.yel { background: radial-gradient(circle at 34% 28%, #fff5bc 0, #ffd33c 45%, #f2ab12 72%, #bb7c06); }
+.c4-discs .d4 { position: relative; box-shadow: inset 0 0 0 5px rgba(0, 0, 0, 0.13), inset 0 0 0 9px rgba(255, 255, 255, 0.1), 0 3px 4px rgba(0, 0, 0, 0.45); }
+.c4-discs .d4.last::after { content: ''; position: absolute; left: 41%; top: 41%; width: 18%; aspect-ratio: 1; border-radius: 50%; background: rgba(255, 248, 230, 0.85); }
+/* the face of the board covers anything outside the hole, so the ring is drawn inside the disc */
+.c4-discs .d4.win { box-shadow: inset 0 0 0 5px var(--gilt), inset 0 0 0 9px rgba(255, 255, 255, 0.35); filter: brightness(1.1); animation: d4-glow 1.4s ease-in-out infinite alternate; }
+.c4.over .d4:not(.win) { filter: brightness(0.72); }
+.c4-discs .d4.fall { --b: calc(20 + var(--drop) * 5); transform-origin: 50% 100%; animation: d4-fall calc(650ms + var(--drop) * 80ms) both; }
+/* falls with gravity (ease-in), rebounds (ease-out), each bounce lower; a little squash at each landing */
+@keyframes d4-fall {
+  0% { transform: translateY(calc(var(--drop) * -125%)); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  50% { transform: scale(1.06, 0.92); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  60% { transform: translateY(calc(var(--b) * -1%)); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  70% { transform: scale(1.03, 0.96); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  78% { transform: translateY(calc(var(--b) * -0.35%)); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  85% { transform: scale(1.015, 0.985); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  91% { transform: translateY(calc(var(--b) * -0.12%)); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  100% { transform: none; }
+}
+@keyframes d4-glow { to { box-shadow: inset 0 0 0 5px var(--gilt), inset 0 0 0 9px rgba(255, 255, 255, 0.05); } }
+.c4keys { margin: 0.2rem 0 0; text-align: center; font-size: 0.9rem; }
+.cover .art .c4mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 8px; border-radius: 6px; background: var(--grain) 0 0 / 220px 190px, linear-gradient(160deg, #cf9450, #a96d30); box-shadow: inset 0 1px 0 rgba(255, 220, 170, 0.4), 0 5px 7px rgba(0, 0, 0, 0.4); }
+.cover .art .c4mini .d4 { width: 26px; box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.15); }
+.cover .art .c4mini .hole { width: 26px; aspect-ratio: 1; border-radius: 50%; background: #190a08; box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.7); }
+@media (prefers-reduced-motion: reduce) { .c4-discs .d4.fall, .c4-discs .d4.win { animation: none; } .c4-col, .c4-col .ghost { transition: none; } }

@@ -17,6 +17,7 @@ import (
 
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/api"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/checkers"
+	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/connect4"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/dominoes"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/parcheesi"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/stockfish"
@@ -80,12 +81,13 @@ func main() {
 		log.Printf("started %d stockfish processes", pool.Size())
 	}
 	checkersEngine := checkers.New(envInt("CHECKERS_MAX_DEPTH", 14))
+	connect4Engine := connect4.New(envInt("CONNECT4_MAX_DEPTH", 8)) // the AI timeout usually stops it first; a lower cap makes it a friendlier opponent
 
 	svc := game.NewService(st, game.NewHub(), game.Config{
 		AITimeout:       time.Duration(envInt("AI_TIMEOUT_MS", 1000)) * time.Millisecond,
 		AIDelay:         time.Duration(envInt("AI_DELAY_MS", 1000)) * time.Millisecond,
 		MaxConcurrentAI: max(1, envInt("MAX_CONCURRENT_AI", runtime.NumCPU())),
-	}, chessEngine, checkersEngine, parcheesi.New(), dominoes.New())
+	}, chessEngine, checkersEngine, parcheesi.New(), dominoes.New(), connect4Engine)
 	// Sessions are signed with SESSION_SECRET; without one, everyone is signed out whenever the server restarts.
 	secret := []byte(os.Getenv("SESSION_SECRET"))
 	if len(secret) == 0 {

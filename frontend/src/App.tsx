@@ -6,6 +6,7 @@ import { SEATS } from './parcheesi'
 import { GameView } from './GameView'
 import { Piece } from './Piece'
 import { Shell } from './Shell'
+import { Disc } from './Connect4Game'
 import { Tile } from './Tile'
 
 // 800 to 1320 is Stockfish's weakest setting plus random slips; above that it is
@@ -116,15 +117,15 @@ export default function App() {
         {(['white', 'black'] as const).map((c) => (
           <label className="side" key={c}>
             <input type="radio" name="color" checked={color === c} onChange={() => setColor(c)} />
-            <span className="puck"><Piece piece={c === 'white' ? 'wK' : 'bK'} size={46} /></span>
-            <span className="n">{c === 'white' ? (type === 'chess' ? 'White, moves first' : 'White') : type === 'checkers' ? 'Black, moves first' : 'Black'}</span>
+            <span className="puck">{type === 'connect4' ? <Disc side={c} size={46} /> : <Piece piece={c === 'white' ? 'wK' : 'bK'} size={46} />}</span>
+            <span className="n">{type === 'connect4' ? (c === 'white' ? 'Red, first' : 'Yellow') : c === 'white' ? (type === 'chess' ? 'White, moves first' : 'White') : type === 'checkers' ? 'Black, moves first' : 'Black'}</span>
           </label>
         ))}
       </div>
     </fieldset>
   )
 
-  if (gameId) return <GameView id={gameId} onExit={() => open(null)} onPick={pick} />
+  if (gameId) return <GameView key={gameId} id={gameId} onExit={() => open(null)} onPick={pick} />
 
   if (searching) {
     return (
@@ -195,6 +196,19 @@ export default function App() {
                 </span>
               </label>
               <label className="box">
+                <input type="radio" name="game" checked={type === 'connect4'} onChange={() => choose('connect4')} />
+                <span className="cover">
+                  <span className="art" aria-hidden="true">
+                    <span className="c4mini">
+                      <span className="hole" /><Disc side="black" size={26} /><span className="hole" />
+                      <Disc side="white" size={26} /><Disc side="black" size={26} /><Disc side="white" size={26} />
+                    </span>
+                  </span>
+                  <b>Connect Four</b>
+                  <i>Go minimax</i>
+                </span>
+              </label>
+              <label className="box">
                 <input type="radio" name="game" checked={type === 'dominoes'} onChange={() => choose('dominoes')} />
                 <span className="cover">
                   <span className="art" aria-hidden="true">
@@ -241,21 +255,7 @@ export default function App() {
               </fieldset>
             </>
           ) : (
-          <fieldset>
-            <legend className="caps">You play</legend>
-            <div className="sides">
-              <label className="side">
-                <input type="radio" name="color" checked={color === 'white'} onChange={() => setColor('white')} />
-                <span className="puck"><Piece piece="wK" size={46} /></span>
-                <span className="n">{type === 'chess' ? 'White, moves first' : 'White'}</span>
-              </label>
-              <label className="side">
-                <input type="radio" name="color" checked={color === 'black'} onChange={() => setColor('black')} />
-                <span className="puck"><Piece piece="bK" size={46} /></span>
-                <span className="n">{type === 'checkers' ? 'Black, moves first' : 'Black'}</span>
-              </label>
-            </div>
-          </fieldset>
+          colourPicker
           )}
           {type === 'chess' && mode === 'ai' && (
             <fieldset className="dial">

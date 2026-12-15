@@ -1,4 +1,4 @@
-export type GameType = 'chess' | 'checkers' | 'parcheesi' | 'dominoes'
+export type GameType = 'chess' | 'checkers' | 'parcheesi' | 'dominoes' | 'connect4'
 export type Color = 'white' | 'black'
 /** Anyone who can sit at a table: chess and checkers use white/black, Parcheesi four colours. */
 export type Seat = Color | 'red' | 'blue' | 'yellow' | 'green'

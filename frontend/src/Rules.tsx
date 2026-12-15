@@ -29,6 +29,18 @@ const rules: Record<GameType, { title: string; how: string[]; rules: string[] }>
       'You win when the enemy has no pieces or no legal move.',
     ],
   },
+  connect4: {
+    title: 'Connect Four',
+    how: [
+      'Click a column, or press its number key (1 to 7), to drop a disc. Hover a column to see where your disc will start.',
+      'The disc falls to the lowest free place. Four lit discs in a row show the winning line.',
+    ],
+    rules: [
+      'Seven columns, six rows. Red moves first, then you take turns dropping one disc.',
+      'The first to line up four of their own discs wins: across, up and down, or on either diagonal.',
+      'If the board fills with no line of four, the game is a draw.',
+    ],
+  },
   dominoes: {
     title: 'Dominoes',
     how: [
