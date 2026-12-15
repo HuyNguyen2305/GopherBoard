@@ -6,6 +6,7 @@ import { SEATS } from './parcheesi'
 import { GameView } from './GameView'
 import { Piece } from './Piece'
 import { Shell } from './Shell'
+import { Tile } from './Tile'
 
 // 800 to 1320 is Stockfish's weakest setting plus random slips; above that it is
 // Stockfish's own UCI_Elo scale, whose top (3190) is full strength.
@@ -67,11 +68,13 @@ export default function App() {
   const choose = (t: GameType) => {
     setType(t)
     setInvite([])
-    if (t === 'parcheesi') setMode((m) => (m === 'match' ? 'ai' : m)) // strangers are matched for two-player games only
-    setColor((c) => (t === 'parcheesi' ? (SEATS.includes(c) ? c : 'red') : SEATS.includes(c) ? 'white' : c))
+    const multi = t === 'parcheesi' || t === 'dominoes'
+    if (multi) setMode((m) => (m === 'match' ? 'ai' : m)) // strangers are matched for two-player games only
+    setColor((c) => (multi ? (SEATS.includes(c) ? c : 'red') : SEATS.includes(c) ? 'white' : c))
   }
 
-  const limit = type === 'parcheesi' ? 3 : 1
+  const multi = type === 'parcheesi' || type === 'dominoes' // more than two seats
+  const limit = multi ? 3 : 1
   const toggle = (id: string) =>
     setInvite((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : limit === 1 ? [id] : [...cur, id].slice(0, limit)))
   const picker = (
@@ -156,7 +159,7 @@ export default function App() {
               }
               if (mode === 'friends' && invite.length === 0) return setError('Pick a friend to invite.')
               const strength = type === 'chess' && mode === 'ai' && elo < MAX_ELO ? elo : 0
-              open((await api.createGame(type, color, strength, type === 'parcheesi' && mode === 'ai' ? opponents : 0, mode === 'friends' ? invite : [])).id)
+              open((await api.createGame(type, color, strength, multi && mode === 'ai' ? opponents : 0, mode === 'friends' ? invite : [])).id)
             } catch (err) {
               setError((err as Error).message)
             }
@@ -191,9 +194,16 @@ export default function App() {
                   <i>two to four players</i>
                 </span>
               </label>
-              <div className="box soon">
-                <span className="cover"><span className="art" /><b>More games soon</b></span>
-              </div>
+              <label className="box">
+                <input type="radio" name="game" checked={type === 'dominoes'} onChange={() => choose('dominoes')} />
+                <span className="cover">
+                  <span className="art" aria-hidden="true">
+                    <span className="pair"><Tile a={6} b={4} dir="v" /><Tile a={3} b={3} dir="v" /></span>
+                  </span>
+                  <b>Dominoes</b>
+                  <i>two to four players</i>
+                </span>
+              </label>
             </div>
             <div className="plank" aria-hidden="true" />
           </fieldset>
@@ -201,7 +211,7 @@ export default function App() {
             <div className="seg" role="radiogroup" aria-label="Who plays against you">
               <button type="button" role="radio" aria-checked={mode === 'ai'} className={mode === 'ai' ? 'on' : ''} onClick={() => setMode('ai')}>Against the AI</button>
               <button type="button" role="radio" aria-checked={mode === 'friends'} className={mode === 'friends' ? 'on' : ''} onClick={() => setMode('friends')}>With friends</button>
-              {type !== 'parcheesi' && (
+              {!multi && (
                 <button type="button" role="radio" aria-checked={mode === 'match'} className={mode === 'match' ? 'on' : ''} onClick={() => setMode('match')}>Find a match</button>
               )}
             </div>
@@ -209,14 +219,14 @@ export default function App() {
           <div className="row">
           {mode === 'friends' ? (
             <>
-              {type === 'parcheesi' ? horsePicker : colourPicker}
+              {type === 'parcheesi' ? horsePicker : type === 'dominoes' ? null : colourPicker}
               {picker}
             </>
           ) : mode === 'match' ? (
             <p className="matchnote">You will be paired with the next player looking for a game of {type}. Colours are drawn at random.</p>
-          ) : type === 'parcheesi' ? (
+          ) : multi ? (
             <>
-              {horsePicker}
+              {type === 'parcheesi' && horsePicker}
               <fieldset>
                 <legend className="caps">Against</legend>
                 <div className="sides tight">

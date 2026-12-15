@@ -366,3 +366,79 @@ legend { padding: 0; margin-bottom: 0.9rem; color: var(--gilt); }
 .actions .error { margin: 0; }
 .lobby .cover { height: 200px; }
 .lobby .plank { height: 14px; }
+
+/* ---- dominoes: ivory tiles on green baize, your rack on an oak ledge ---- */
+.dt { position: relative; display: block; width: 100%; background: linear-gradient(155deg, #fdf8ea, #eee2c4); box-shadow: 0 2px 0 #c7b78c, 0 5px 7px -1px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.85); }
+.dt.h { aspect-ratio: 2 / 1; border-radius: 8% / 16%; }
+.dt.v { aspect-ratio: 1 / 2; border-radius: 16% / 8%; }
+.dt svg { display: block; width: 100%; height: 100%; fill: #2a1a12; }
+.dt svg line { stroke: rgba(42, 26, 18, 0.5); stroke-width: 1.1; stroke-linecap: round; }
+.dt:not(.back)::after { content: ''; position: absolute; left: 50%; top: 50%; width: 5%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f1d58e, #a98542); }
+.dt.v:not(.back)::after { width: 10%; }
+.dt.back { background: linear-gradient(165deg, var(--seat, #7f2738), color-mix(in srgb, var(--seat, #6b1f2a) 62%, #000)); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 4px 5px -1px rgba(0, 0, 0, 0.5); }
+.dt.back::before { content: ''; position: absolute; inset: 10%; border: 1px solid rgba(217, 176, 98, 0.7); border-radius: inherit; }
+
+.swatch { flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--seat); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.swatch.big { width: 22px; height: 22px; border-radius: 4px; }
+
+.opps { display: flex; flex-wrap: wrap; gap: 0.6rem 2rem; margin: 0; padding: 0; list-style: none; }
+.opps li { display: grid; gap: 0.3rem; }
+.opps .who { font-weight: 600; color: var(--cream-dim); }
+.opps li.turn .who { color: var(--gilt); }
+.backs { display: flex; min-height: 40px; }
+.backs .dt { width: 20px; margin-left: -8px; }
+.backs .dt:first-child { margin-left: 0; }
+
+.board-frame.dominoes { background: #164d30; }
+.baize { display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 6px 5px; align-content: center; min-height: 230px; padding: 18px 14px; background: radial-gradient(ellipse at 50% 35%, #2c7a4f, #164d30 78%); box-shadow: inset 0 0 46px rgba(0, 0, 0, 0.55); }
+.baize .laid { animation: dt-in 220ms var(--ease-out) both; }
+.baize .laid.last .dt { box-shadow: 0 2px 0 #c7b78c, 0 5px 7px -1px rgba(0, 0, 0, 0.5), 0 0 0 2px var(--gilt); }
+.baize .empty-line { grid-column: 1 / -1; text-align: center; color: var(--cream-dim); font-style: italic; }
+.slot { display: block; padding: 0; background: rgba(0, 0, 0, 0.2); border: 1.5px dashed var(--gilt); border-radius: 5px; cursor: pointer; animation: slot-in 160ms var(--ease-out) both, slot-pulse 1.6s 160ms ease-in-out infinite; transition: transform 160ms var(--ease-out); }
+.slot .dt { opacity: 0.5; box-shadow: none; transition: opacity 160ms; }
+.slot:active { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) { .slot:hover .dt { opacity: 0.9; } }
+@keyframes dt-in { from { opacity: 0; transform: scale(0.94); } }
+@keyframes slot-in { from { opacity: 0; transform: scale(0.94); } }
+@keyframes slot-pulse { 50% { background: rgba(217, 176, 98, 0.22); } }
+
+.rack-wrap { margin-top: 0.5rem; }
+.rack { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 12px 8px; min-height: 120px; margin: 0; padding: 22px 16px 14px; list-style: none; border-radius: 3px; background: linear-gradient(180deg, #7d5230, #583519); box-shadow: inset 0 2px 0 rgba(255, 220, 170, 0.35), 0 14px 20px -8px rgba(0, 0, 0, 0.6); }
+.rack .empty-rack { color: var(--cream-dim); font-style: italic; align-self: center; }
+.rt { display: block; width: clamp(44px, 6.4vw, 56px); padding: 0; background: none; border: 0; cursor: pointer; transition: transform 180ms var(--ease-out), opacity 160ms; }
+.rt .dt { box-shadow: 0 2px 0 #c7b78c, 0 6px 8px -2px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.85); transition: box-shadow 160ms; }
+.rt:active { transform: scale(0.97); }
+.rt.sel { transform: translateY(-14px); }
+.rt.sel:active { transform: translateY(-14px) scale(0.97); }
+.rt.sel .dt { box-shadow: 0 2px 0 #c7b78c, 0 12px 12px -4px rgba(0, 0, 0, 0.55), 0 0 0 3px var(--gilt); }
+.rt.dim { cursor: default; }
+.rt.dim .dt { filter: saturate(0.5) brightness(0.62); }
+@media (hover: hover) and (pointer: fine) { .rt:not(.dim):not(.sel):hover { transform: translateY(-5px); } }
+
+.yard { display: flex; align-items: center; justify-content: center; gap: 1.1rem; min-height: 124px; margin: 1.1rem 0 0.3rem; border-radius: 18px; border: 6px solid #4a2c16; background: radial-gradient(ellipse at 50% 35%, #2c7a4f, #164d30 70%); box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.55); }
+.yard b { font: 400 3rem/1 var(--head); color: var(--cream); font-variant-numeric: tabular-nums; }
+.yard i { color: var(--cream-dim); }
+.pile { display: grid; width: 60px; }
+.pile .dt { margin-top: -18px; }
+.pile .dt:first-child { margin-top: 0; }
+.pile .dt:nth-child(2) { translate: 5px 0; rotate: 3deg; }
+.pile .dt:nth-child(3) { translate: -4px 0; rotate: -2deg; }
+.yardnote { margin: 0 0 1rem; text-align: center; color: var(--cream-dim); font-style: italic; }
+
+.cover .art .pair { display: flex; gap: 8px; align-items: center; }
+.cover .art .pair .dt { width: 36px; }
+.cover .art .pair .dt:first-child { rotate: -8deg; }
+.cover .art .pair .dt:last-child { rotate: 7deg; translate: 0 5px; }
+
+@media (prefers-reduced-motion: reduce) { .baize .laid, .slot, .dom .rack li { animation: none; } .rt, .slot { transition: none; } }
+
+/* ---- dominoes: a wider table ---- */
+.page.dom { grid-template-columns: minmax(200px, 1fr) minmax(0, 880px) minmax(200px, 1fr); }
+@media (min-width: 1700px) { .page.dom { grid-template-columns: minmax(220px, 1fr) minmax(0, 1000px) minmax(220px, 1fr); } }
+@media (max-width: 1160px) { .page.dom { grid-template-columns: minmax(0, 880px); } }
+.dom .baize { min-height: 400px; padding: 26px 22px; gap: 8px 6px; }
+.dom .rt { width: clamp(48px, 6vw, 66px); }
+.dom .rack { min-height: 150px; }
+.dom .rack li { animation: dt-in 220ms var(--ease-out) both; }
+.baize .laid { position: relative; }
+.rt { user-select: none; -webkit-user-select: none; }

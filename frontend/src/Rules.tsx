@@ -29,6 +29,20 @@ const rules: Record<GameType, { title: string; how: string[]; rules: string[] }>
       'You win when the enemy has no pieces or no legal move.',
     ],
   },
+  dominoes: {
+    title: 'Dominoes',
+    how: [
+      'Click one of your tiles on the rack: it lifts, and the ends of the line where it fits light up. Click an end to play it.',
+      'When no tile fits, draw from the boneyard (the button beside the table) until one does. With the boneyard empty you pass.',
+    ],
+    rules: [
+      'Draw dominoes with the double-six set of 28 tiles. Two players get seven tiles each; three or four players get five.',
+      'Whoever is picked at random opens with any tile. After that, a tile may go on either end of the line if one of its halves matches the number on that end.',
+      'You must play when you can. If you cannot, draw from the boneyard until you can play, or until it is empty and you pass.',
+      'The first player with no tiles left wins.',
+      'If everyone has to pass, the game is blocked: the player with the fewest pips left wins, and equal counts are a draw.',
+    ],
+  },
   parcheesi: {
     title: 'Parcheesi',
     how: [

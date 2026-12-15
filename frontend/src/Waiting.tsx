@@ -1,10 +1,13 @@
+import type { CSSProperties } from 'react'
 import type { Game } from './api'
 import { HorseIcon } from './ParcheesiGame'
+import { SEAT_HUE } from './dominoes'
 import { Piece } from './Piece'
 
 const cap = (c: string) => c[0].toUpperCase() + c.slice(1)
 
 function Chair({ game, colour }: { game: Game; colour: string }) {
+  if (game.type === 'dominoes') return <span className="swatch big" style={{ '--seat': SEAT_HUE[colour] } as CSSProperties} aria-hidden="true" />
   return game.type === 'parcheesi' ? <HorseIcon colour={colour} size={30} /> : <Piece piece={colour === 'black' ? 'bK' : 'wK'} size={30} />
 }
 
