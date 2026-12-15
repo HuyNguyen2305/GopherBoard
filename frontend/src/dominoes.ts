@@ -2,7 +2,6 @@
 export type Seat = 'red' | 'blue' | 'yellow' | 'green'
 
 // Mirrors backend/internal/engine/dominoes: same position string, same moves.
-export const DOMINO_SEATS: Seat[] = ['red', 'blue', 'yellow', 'green']
 /** Each seat's colour, used on the tile backs and the seat list. */
 export const SEAT_HUE: Record<string, string> = { red: '#b8483c', blue: '#4a78b4', yellow: '#cf9f2a', green: '#468f5c' }
 

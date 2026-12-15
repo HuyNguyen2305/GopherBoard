@@ -16,6 +16,7 @@ const (
 	Checkers  GameType = "checkers"
 	Parcheesi GameType = "parcheesi"
 	Dominoes  GameType = "dominoes"
+	Connect4  GameType = "connect4"
 )
 
 // Color is the side to move. Chess uses white/black; checkers maps its two

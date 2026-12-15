@@ -1,12 +1,15 @@
 import type { CSSProperties } from 'react'
 import type { Game } from './api'
 import { HorseIcon } from './ParcheesiGame'
+import { SIDE_NAME } from './connect4'
+import { Disc } from './Connect4Game'
 import { SEAT_HUE } from './dominoes'
 import { Piece } from './Piece'
 
 const cap = (c: string) => c[0].toUpperCase() + c.slice(1)
 
 function Chair({ game, colour }: { game: Game; colour: string }) {
+  if (game.type === 'connect4') return <Disc side={colour} size={30} />
   if (game.type === 'dominoes') return <span className="swatch big" style={{ '--seat': SEAT_HUE[colour] } as CSSProperties} aria-hidden="true" />
   return game.type === 'parcheesi' ? <HorseIcon colour={colour} size={30} /> : <Piece piece={colour === 'black' ? 'bK' : 'wK'} size={30} />
 }
@@ -29,7 +32,7 @@ export function Waiting({ game, onExit }: { game: Game; onExit: () => void }) {
           <li key={p.color} className={p.open || p.declined ? 'empty' : ''}>
             <Chair game={game} colour={p.color} />
             <span className="who">{p.open ? `${p.name}, invited` : p.declined ? `${p.name}, declined` : p.name}</span>
-            <span className="side-name">{cap(p.color)}{p.isAI ? ' · AI' : ''}</span>
+            <span className="side-name">{game.type === 'connect4' ? SIDE_NAME[p.color] : cap(p.color)}{p.isAI ? ' · AI' : ''}</span>
           </li>
         ))}
       </ul>

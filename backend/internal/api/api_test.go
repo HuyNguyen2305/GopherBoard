@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/checkers"
+	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/connect4"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/engine/dominoes"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/game"
 	"github.com/HuyNguyen2305/GopherBoard/backend/internal/matchmaker"
@@ -32,7 +33,7 @@ func newRouterSvc(t *testing.T) (*gin.Engine, *game.Service) {
 	gin.SetMode(gin.TestMode)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	svc := game.NewService(store.NewMemoryStore(), game.NewHub(), game.Config{AITimeout: 100 * time.Millisecond, MaxConcurrentAI: 2}, checkers.New(4), dominoes.New())
+	svc := game.NewService(store.NewMemoryStore(), game.NewHub(), game.Config{AITimeout: 100 * time.Millisecond, MaxConcurrentAI: 2}, checkers.New(4), dominoes.New(), connect4.New(4))
 	soc := social.NewService(social.NewMemoryStore(), []byte("test-secret"))
 	mm := matchmaker.New(ctx, soc.Online, func(matchmaker.Pair) {})
 	return NewRouter(svc, soc, mm, nil), svc
@@ -241,5 +242,40 @@ func TestDominoesWebSocketRedactsEachUpdate(t *testing.T) {
 		if !strings.HasPrefix(h, "#") {
 			t.Fatal(fmt.Sprint("stranger's update showed a hand: ", h))
 		}
+	}
+}
+
+// Connect Four is a two-seat game like checkers: the host drops a disc and the AI answers.
+func TestConnectFourPlaysAgainstTheAI(t *testing.T) {
+	r := newRouter(t)
+	code, body, _ := call(r, "POST", "/api/games", `{"type":"connect4","humanColor":"white"}`, "")
+	var g struct {
+		ID, Token string
+		Turn      string
+	}
+	_ = json.Unmarshal([]byte(body), &g)
+	if code != 201 || g.Turn != "white" {
+		t.Fatalf("create: %d %s", code, body)
+	}
+	if code, body, _ := call(r, "POST", "/api/games/"+g.ID+"/moves", `{"move":"4"}`, "", "X-Player-Token", g.Token); code != 200 {
+		t.Fatalf("move: %d %s", code, body)
+	}
+	if code, _, _ := call(r, "POST", "/api/games/"+g.ID+"/moves", `{"move":"9"}`, "", "X-Player-Token", g.Token); code != 400 && code != 409 {
+		t.Fatalf("a column that does not exist: %d", code)
+	}
+	var moves int
+	for i := 0; i < 50 && moves < 2; i++ { // the AI replies in the background
+		time.Sleep(20 * time.Millisecond)
+		_, body, _ = call(r, "GET", "/api/games/"+g.ID, "", "")
+		var cur struct{ Moves []any }
+		_ = json.Unmarshal([]byte(body), &cur)
+		moves = len(cur.Moves)
+	}
+	if moves != 2 {
+		t.Fatalf("expected the human's move and the AI's reply, got %d moves", moves)
+	}
+	alice, _ := signUp(t, r, "alice")
+	if code, _, _ := call(r, "POST", "/api/queue", `{"game":"connect4"}`, alice); code >= 300 {
+		t.Fatalf("joining the connect4 queue: %d", code)
 	}
 }
