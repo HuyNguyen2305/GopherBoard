@@ -174,6 +174,22 @@ func TestAIWaitsForItsDelay(t *testing.T) {
 	}
 }
 
+// An engine whose AI moves need no thinking pause (a drawn tile, buying a property): they skip the delay.
+type briskEngine struct{ *checkers.Engine }
+
+func (briskEngine) Brisk(string) bool { return true }
+
+func TestBriskAIMovesSkipTheDelay(t *testing.T) {
+	s := NewService(store.NewMemoryStore(), NewHub(),
+		Config{AITimeout: time.Second, AIDelay: 600 * time.Millisecond, MaxConcurrentAI: 1}, briskEngine{checkers.New(4)})
+	start := time.Now()
+	_, _, _ = s.Create(context.Background(), CreateOpts{Type: engine.Checkers, Color: engine.White, HostName: "p"}) // AI (black) moves first
+	s.Wait()
+	if d := time.Since(start); d > 400*time.Millisecond {
+		t.Fatalf("a brisk AI move waited %s for the delay", d)
+	}
+}
+
 // An engine that remembers the strength it was asked to play at.
 type eloEngine struct {
 	*checkers.Engine

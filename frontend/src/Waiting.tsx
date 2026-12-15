@@ -10,7 +10,7 @@ const cap = (c: string) => c[0].toUpperCase() + c.slice(1)
 
 function Chair({ game, colour }: { game: Game; colour: string }) {
   if (game.type === 'connect4') return <Disc side={colour} size={30} />
-  if (game.type === 'dominoes') return <span className="swatch big" style={{ '--seat': SEAT_HUE[colour] } as CSSProperties} aria-hidden="true" />
+  if (game.type === 'dominoes' || game.type === 'estates') return <span className="swatch big" style={{ '--seat': SEAT_HUE[colour] } as CSSProperties} aria-hidden="true" />
   return game.type === 'parcheesi' ? <HorseIcon colour={colour} size={30} /> : <Piece piece={colour === 'black' ? 'bK' : 'wK'} size={30} />
 }
 

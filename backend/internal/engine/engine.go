@@ -17,6 +17,7 @@ const (
 	Parcheesi GameType = "parcheesi"
 	Dominoes  GameType = "dominoes"
 	Connect4  GameType = "connect4"
+	Estates   GameType = "estates"
 )
 
 // Color is the side to move. Chess uses white/black; checkers maps its two
@@ -127,6 +128,12 @@ type MultiSeat interface {
 // for browsers only: the engine itself never parses it.
 type Private interface {
 	View(pos string, seat Color) string
+}
+
+// Brisk is implemented by engines whose AI makes moves that need no thinking pause: the service
+// answers those at once instead of waiting out the AI delay (a drawn tile, buying a property).
+type Brisk interface {
+	Brisk(move string) bool
 }
 
 // ErrIllegalMove is returned by Apply when the move is not legal.

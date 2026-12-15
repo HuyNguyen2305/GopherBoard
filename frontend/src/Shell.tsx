@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { GameType } from './api'
 import { useMe } from './Me'
 
-const games: [GameType, string][] = [['chess', 'Chess'], ['checkers', 'Checkers'], ['parcheesi', 'Parcheesi'], ['dominoes', 'Dominoes'], ['connect4', 'Connect Four']]
+const games: [GameType, string][] = [['chess', 'Chess'], ['checkers', 'Checkers'], ['parcheesi', 'Parcheesi'], ['dominoes', 'Dominoes'], ['connect4', 'Connect Four'], ['estates', 'Estates']]
 
 /** Sign in, or the friends window with a badge for what is waiting for an answer. */
 function Account() {
