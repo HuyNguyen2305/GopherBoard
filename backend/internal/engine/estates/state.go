@@ -40,8 +40,10 @@ type State struct {
 	Doubles int            `json:"doubles"` // doubles rolled in a row this turn
 	Dice    [2]int         `json:"dice"`    // the last roll
 	Rng     uint64         `json:"rng"`
-	Log     []Event        `json:"log"` // the last logKeep events, oldest first
-	Seq     int            `json:"seq"` // Seq of the newest event
+	Log     []Event        `json:"log"`   // the last logKeep events, oldest first
+	Seq     int            `json:"seq"`   // Seq of the newest event
+	Deck    []int          `json:"deck"`  // Fortune cards in draw order; hidden from the browser
+	Drawn   int            `json:"drawn"` // cards drawn so far; the deck is read round and round
 }
 
 func newState(seats []engine.Color, first int, seed uint64) *State {
@@ -50,7 +52,7 @@ func newState(seats []engine.Color, first int, seed uint64) *State {
 		Seats: seats, Turn: first, Phase: phaseRoll, Round: 1,
 		Cash: make([]int, n), Pos: make([]int, n), Jail: make([]int, n), Out: make([]bool, n),
 		Owner: make([]int, Squares), Houses: make([]int, Squares), Mort: make([]bool, Squares),
-		Rng: seed,
+		Rng: seed, Deck: shuffledDeck(seed),
 	}
 	for i := range s.Cash {
 		s.Cash[i] = startCash
@@ -77,8 +79,14 @@ func parse(pos string) (*State, error) {
 	for i := 0; ok && i < Squares; i++ {
 		ok = s.Owner[i] >= -1 && s.Owner[i] < n && s.Houses[i] >= 0 && s.Houses[i] <= 5
 	}
+	if ok && len(s.Deck) != 0 && len(s.Deck) != deckSize {
+		ok = false
+	}
 	if !ok {
 		return nil, fmt.Errorf("estates: impossible position")
+	}
+	if len(s.Deck) == 0 { // a game stored before the cards: give it a deck, the same one every time
+		s.Deck = shuffledDeck(s.Rng)
 	}
 	return &s, nil
 }

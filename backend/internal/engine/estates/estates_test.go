@@ -333,7 +333,7 @@ func TestSeatsAndView(t *testing.T) {
 	a2, _ := parse(pos)
 	b2, _ := parse(view)
 	a, b = *a2, *b2
-	a.Rng, b.Rng = 0, 0
+	a.Rng, b.Rng, a.Deck, b.Deck = 0, 0, nil, nil
 	if a.String() != b.String() {
 		t.Fatal("the view changed more than the generator")
 	}

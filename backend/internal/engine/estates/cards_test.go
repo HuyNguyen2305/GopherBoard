@@ -1,0 +1,183 @@
+package estates
+
+import (
+	"encoding/json"
+	"slices"
+	"testing"
+)
+
+// Card numbers, so the tests read like the deck. They must match the order of `cards`.
+const (
+	cBankError = 0
+	cFine50    = 5
+	cToGo      = 8
+	cToGardens = 9
+	cToStation = 10
+	cBack3     = 11
+	cJail      = 12
+	cBirthday  = 13
+	cDinner    = 14
+	cRepairs   = 15
+)
+
+// draws puts player 0 on the Fortune square 7 by rolling 3+4, with card c on top of the deck.
+func draws(t *testing.T, s *State, c int) {
+	t.Helper()
+	s.Deck[s.Drawn%deckSize] = c
+	rig(t, s, 3, 4)
+	do(t, s, "roll")
+}
+
+func cardEvents(s *State) (n int) {
+	for _, e := range s.Log {
+		if e.Kind == "card" {
+			n++
+		}
+	}
+	return
+}
+
+func TestDeckHasSixteenDistinctCards(t *testing.T) {
+	if len(cards) != deckSize {
+		t.Fatalf("%d cards", len(cards))
+	}
+	d := slices.Clone(game(2).Deck)
+	slices.Sort(d)
+	for i, c := range d {
+		if i != c || len(d) != deckSize {
+			t.Fatalf("deck %v", d)
+		}
+	}
+	if slices.Equal(game(2).Deck, newState(seatOrder[:2], 0, 99).Deck) {
+		t.Fatal("different seeds should shuffle differently")
+	}
+}
+
+func TestFortuneSquareDrawsAndRecordsTheCard(t *testing.T) {
+	s := game(2)
+	draws(t, s, cBankError)
+	if s.Drawn != 1 || cardEvents(s) != 1 || s.Cash[0] != 1550 {
+		t.Fatalf("drawn %d, card events %d, cash %d", s.Drawn, cardEvents(s), s.Cash[0])
+	}
+	for _, e := range s.Log {
+		if e.Kind == "card" && (e.P != 0 || e.Card != cBankError) {
+			t.Fatalf("card event %+v", e)
+		}
+	}
+}
+
+func TestCardEffects(t *testing.T) {
+	cases := []struct {
+		name  string
+		card  int
+		setup func(*State)
+		check func(*testing.T, *State)
+	}{
+		{"fine", cFine50, nil, func(t *testing.T, s *State) {
+			if s.Cash[0] != 1450 {
+				t.Fatalf("cash %d", s.Cash[0])
+			}
+		}},
+		{"to Go", cToGo, nil, func(t *testing.T, s *State) {
+			if s.Pos[0] != 0 || s.Cash[0] != 1700 {
+				t.Fatalf("pos %d cash %d", s.Pos[0], s.Cash[0])
+			}
+		}},
+		{"forward without passing Go, then the square is offered", cToGardens, nil, func(t *testing.T, s *State) {
+			if s.Pos[0] != 11 || s.Cash[0] != 1500 || s.Phase != phaseLand {
+				t.Fatalf("pos %d cash %d phase %s", s.Pos[0], s.Cash[0], s.Phase)
+			}
+		}},
+		{"forward past Go", cToStation, nil, func(t *testing.T, s *State) {
+			if s.Pos[0] != 5 || s.Cash[0] != 1700 || s.Phase != phaseLand {
+				t.Fatalf("pos %d cash %d phase %s", s.Pos[0], s.Cash[0], s.Phase)
+			}
+		}},
+		{"back three lands on the tax square", cBack3, nil, func(t *testing.T, s *State) {
+			if s.Pos[0] != 4 || s.Cash[0] != 1300 || s.Turn != 1 {
+				t.Fatalf("pos %d cash %d turn %d", s.Pos[0], s.Cash[0], s.Turn)
+			}
+		}},
+		{"jail", cJail, nil, func(t *testing.T, s *State) {
+			if s.Pos[0] != jailSquare || s.Jail[0] != 1 || s.Turn != 1 {
+				t.Fatalf("pos %d jail %d turn %d", s.Pos[0], s.Jail[0], s.Turn)
+			}
+		}},
+		{"everyone pays you", cBirthday, nil, func(t *testing.T, s *State) {
+			if s.Cash[0] != 1550 || s.Cash[1] != 1475 || s.Cash[2] != 1475 {
+				t.Fatalf("cash %v", s.Cash)
+			}
+		}},
+		{"you pay everyone", cDinner, nil, func(t *testing.T, s *State) {
+			if s.Cash[0] != 1450 || s.Cash[1] != 1525 || s.Cash[2] != 1525 {
+				t.Fatalf("cash %v", s.Cash)
+			}
+		}},
+		{"repairs", cRepairs, func(s *State) { own(s, 0, 1, 3); s.Houses[1], s.Houses[3] = 4, 5 }, func(t *testing.T, s *State) {
+			if s.Cash[0] != 1500-(4*25+100) {
+				t.Fatalf("cash %d", s.Cash[0])
+			}
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s := game(3)
+			if c.setup != nil {
+				c.setup(s)
+			}
+			draws(t, s, c.card)
+			c.check(t, s)
+			checkRules(t, s.String())
+		})
+	}
+}
+
+func TestBackThreeCanLandOnAnotherFortune(t *testing.T) {
+	s := game(2)
+	s.Pos[0] = 30
+	s.Deck[0], s.Deck[1] = cBack3, cBankError
+	rig(t, s, 2, 4) // 30 + 6 = 36
+	do(t, s, "roll")
+	if s.Drawn != 2 || s.Pos[0] != 33 || s.Cash[0] != 1550 {
+		t.Fatalf("drawn %d pos %d cash %d", s.Drawn, s.Pos[0], s.Cash[0])
+	}
+}
+
+func TestCardBankruptcy(t *testing.T) {
+	s := game(3)
+	s.Cash[0] = 10
+	draws(t, s, cDinner)
+	if !s.Out[0] || s.Cash[1] != 1510 || s.Cash[2] != 1500 || s.Turn == 0 {
+		t.Fatalf("out %v cash %v turn %d", s.Out, s.Cash, s.Turn)
+	}
+	if last := s.Log[len(s.Log)-2]; last.Kind != "bankrupt" || last.P != 0 || last.To != 1 {
+		t.Fatalf("log tail %+v", s.Log[len(s.Log)-3:])
+	}
+	checkRules(t, s.String())
+}
+
+func TestViewHidesTheDeck(t *testing.T) {
+	var m map[string]any
+	if err := json.Unmarshal([]byte(New().View(New().StartPosition(), "red")), &m); err != nil {
+		t.Fatal(err)
+	}
+	if m["deck"] != nil || m["rng"] != float64(0) {
+		t.Fatalf("view leaks: deck %v rng %v", m["deck"], m["rng"])
+	}
+}
+
+func TestOldPositionGetsADeck(t *testing.T) {
+	var m map[string]any
+	_ = json.Unmarshal([]byte(New().StartPosition()), &m)
+	delete(m, "deck")
+	delete(m, "drawn")
+	b, _ := json.Marshal(m)
+	s, err := parse(string(b))
+	if err != nil || len(s.Deck) != deckSize {
+		t.Fatalf("%v deck %v", err, s.Deck)
+	}
+	s2, _ := parse(string(b))
+	if !slices.Equal(s.Deck, s2.Deck) {
+		t.Fatal("the same stored position must give the same deck")
+	}
+}

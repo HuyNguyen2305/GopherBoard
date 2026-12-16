@@ -117,7 +117,7 @@ func (Engine) View(pos string, _ engine.Color) string {
 	if err != nil {
 		return ""
 	}
-	s.Rng = 0
+	s.Rng, s.Deck = 0, nil
 	return s.String()
 }
 

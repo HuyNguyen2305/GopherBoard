@@ -243,6 +243,9 @@ func (s *State) land() {
 	case KGoJail:
 		s.sendToJail()
 		return
+	case KFortune:
+		s.draw()
+		return
 	case KTax:
 		if s.pay(p, -1, b.Tax, b.Name) {
 			s.endTurn()
