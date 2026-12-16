@@ -366,6 +366,7 @@ legend { padding: 0; margin-bottom: 0.9rem; color: var(--gilt); }
 
 /* ---- account button, sign-in and friends windows, invite picker ---- */
 .acct { display: inline-flex; align-items: center; gap: 0.5rem; margin-left: 1.5rem; font: italic 400 1.05rem var(--head); color: var(--gilt); background: none; border: 1px solid var(--gilt-dim); border-radius: 3px; min-height: 40px; padding: 0 0.9rem; cursor: pointer; transition: background-color 160ms, transform 160ms var(--ease-out); }
+@media (min-width: 1400px) { .acct .badge { display: none; } } /* the rail carries the count there */
 .acct:active { transform: scale(0.97); }
 @media (hover: hover) and (pointer: fine) { .acct:hover { background: rgba(217, 176, 98, 0.12); } }
 .badge { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--gilt); color: var(--felt); font: 700 0.8rem system-ui, sans-serif; }
@@ -1034,14 +1035,17 @@ button.sq:focus-visible { z-index: 2; outline-offset: -3px; }
 /* ---- friends rail: a strip of tokens down the left edge; the toggle widens it over the page ---- */
 .frail { display: none; }
 @media (min-width: 1400px) {
-  .frail { display: block; position: fixed; z-index: 20; top: 76px; bottom: 0; left: 0; width: 52px; overflow: hidden; background: linear-gradient(180deg, #240810, #1a050b); border-right: 1px solid rgba(217, 176, 98, 0.3); transition: width 220ms var(--ease-out), box-shadow 220ms; }
+  .frail { display: flex; flex-direction: column; position: fixed; z-index: 20; top: 76px; bottom: 0; left: 0; width: 52px; overflow: hidden; background: linear-gradient(180deg, #240810, #1a050b); border-right: 1px solid rgba(217, 176, 98, 0.3); transition: width 220ms var(--ease-out), box-shadow 220ms; }
   .frail.open { width: 288px; box-shadow: 14px 0 28px -10px rgba(0, 0, 0, 0.6); }
   .railed .page { padding-left: calc(1.2rem + 52px); }
 }
-.frail-toggle { position: relative; display: grid; place-items: center; width: 52px; height: 44px; font: 400 1.5rem var(--head); color: var(--gilt); background: none; border: 0; cursor: pointer; transition: background-color 160ms; }
+.frail-toggle { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.7rem; width: 100%; padding: 0.5rem 0 0.9rem; font: 400 1.5rem var(--head); line-height: 1; color: var(--gilt); background: none; border: 0; cursor: pointer; transition: background-color 160ms; }
+.frail.open .frail-toggle { align-items: flex-start; padding-left: 1.1rem; padding-bottom: 0.5rem; }
+.frail-tag { writing-mode: vertical-rl; transform: rotate(180deg); font: 600 0.78rem system-ui, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: var(--cream-dim); white-space: nowrap; }
+.frail-tag b { color: #6fd18b; font-weight: 600; }
 .frail-toggle .badge { position: absolute; top: 3px; right: 2px; min-width: 18px; height: 18px; font-size: 0.7rem; }
 @media (hover: hover) and (pointer: fine) { .frail-toggle:hover { background: rgba(217, 176, 98, 0.12); } }
-.frail-body { width: 288px; padding-bottom: 1rem; overflow-y: auto; max-height: calc(100% - 44px); }
+.frail-body { width: 288px; flex: 1; min-height: 0; padding-bottom: 1rem; overflow-y: auto; }
 .frail-title { display: flex; justify-content: space-between; margin: 0 1rem 0.4rem 52px; color: var(--cream-dim); white-space: nowrap; }
 .frail-title span { color: #6fd18b; }
 .frail-list { list-style: none; margin: 0; padding: 0; }
@@ -1055,12 +1059,20 @@ button.sq:focus-visible { z-index: 2; outline-offset: -3px; }
 .frail .rest { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-width: 0; padding-right: 1rem; font: 400 1.05rem var(--head); }
 .frail-ask .rest { display: grid; gap: 0.4rem; justify-content: stretch; font: 400 0.95rem var(--head); }
 .frail .rest p { margin: 0; color: var(--cream); }
-.frail .rest b { font-weight: 400; color: var(--cream); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frail .rest b { flex: 1; font-weight: 400; color: var(--cream); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .frail .acts { display: flex; gap: 0.4rem; }
 .fbtn { font: 600 0.8rem system-ui, sans-serif; letter-spacing: 0.04em; min-height: 32px; padding: 0 0.7rem; color: var(--cream-dim); background: none; border: 1px solid var(--gilt-dim); border-radius: 3px; cursor: pointer; transition: transform 160ms var(--ease-out), background-color 160ms, color 160ms; }
 .fbtn:active { transform: scale(0.97); }
 .fbtn.on { color: var(--felt); background: var(--gilt); border-color: var(--gilt); }
 .frail .empty, .frail .hint { margin: 0.4rem 1rem 0 52px; color: var(--cream-dim); font-style: italic; }
-.frail-manage { margin: 0.8rem 1rem 0 52px; color: var(--gilt); white-space: nowrap; }
 .frail :focus-visible { outline: 2px solid var(--gilt); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { .frail, .fbtn { transition: none; } }
+/* friends rail: remove, add, who is signed in */
+.frail-list li { border-top: 1px solid rgba(217, 176, 98, 0.1); }
+.fbtn.x { min-width: 32px; padding: 0; font-size: 1.1rem; opacity: 0; }
+.frail-list li:hover .fbtn.x, .fbtn.x:focus-visible { opacity: 1; }
+.frail-add { display: flex; gap: 0.4rem; margin: 0.8rem 1rem 0 52px; }
+.frail-add input { flex: 1; min-width: 0; min-height: 34px; padding: 0 0.6rem; font: 400 0.95rem var(--head); color: var(--cream); background: rgba(0, 0, 0, 0.3); border: 1px solid var(--gilt-dim); border-radius: 3px; }
+.frail-add input::placeholder { color: var(--cream-dim); font-style: italic; }
+.frail-me { display: flex; justify-content: space-between; align-items: baseline; margin: 1.1rem 1rem 0 52px; padding-top: 0.7rem; border-top: 1px solid rgba(217, 176, 98, 0.18); color: var(--cream-dim); font: italic 400 0.95rem var(--head); white-space: nowrap; }
+.frail-me b { font-weight: 400; color: var(--cream); }

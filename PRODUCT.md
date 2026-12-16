@@ -8,11 +8,11 @@ web
 
 ## Users
 
-The owner and their college friends, at home, on a laptop, for a relaxed game night. Today each person plays alone against an AI; later friends play each other. The owner is also learning Go concurrency, so the app doubles as a visible demonstration of it.
+The owner and their college friends, at home, on a laptop, for a relaxed game night. Each person can play an AI alone, or sign in, add friends and play them (invitations, or matchmaking for two-player games). The owner is also learning Go concurrency, so the app doubles as a visible demonstration of it.
 
 ## Product Purpose
 
-A small web "board game club house". It plays chess and checkers against an AI and is built to take more games later. Success: a game feels like sitting at a real table, and you can see why the AI and the engine rate each move the way they do.
+A small web "board game club house". It plays chess, checkers, Parcheesi, dominoes, Connect Four and a property-trading game (Estates) against an AI or friends, and is built to take more games later. Success: a game feels like sitting at a real table, and you can see why the AI and the engine rate each move the way they do.
 
 ## Positioning
 
@@ -20,13 +20,13 @@ While it is your turn, goroutines score every move you could play in parallel, a
 
 ## Operating Context
 
-One board at a time, long sessions, repeated moves, keyboard and mouse. The AI answers about one second after your move. Games are kept per game ID in the URL; there is no login.
+One board at a time, long sessions, repeated moves, keyboard and mouse. The AI answers about one second after your move. Games are kept per game ID in the URL. Playing the AI needs no account; friends, invitations and matchmaking use a username and password, and games and accounts persist in MongoDB when `MONGO_URI` is set.
 
 ## Capabilities and Constraints
 
 - Chess (Stockfish) and checkers (own Go minimax). Click a piece to see legal moves (dot = move, ring = capture), or drag.
 - A shelf of four boards shows the human's best-scored options; checkers is not on the shelf yet.
-- Undecided: friend-versus-friend seats and names, more games, a promotion picker (always a queen today).
+- Friends: a rail down the left edge (wide windows) and a dialog (narrow ones). Undecided: starting a game from the friends list, a promotion picker (always a queen today).
 - Stack: React + Vite + plain CSS, existing codebase.
 
 ## Brand Commitments

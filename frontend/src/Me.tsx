@@ -38,6 +38,7 @@ export function MeProvider({ children }: { children: ReactNode }) {
   }
   const onSignOut = () => {
     friends.current?.close()
+    setRailOpen(false) // the next person to sign in starts with a closed rail
     setMe(null)
   }
 
@@ -45,8 +46,11 @@ export function MeProvider({ children }: { children: ReactNode }) {
     () => ({
       me, ready, refresh, railOpen, setRailOpen, go, setGo, clearGo: () => setGo(null), reopened, noMatch,
       askSignIn: () => auth.current?.showModal(),
-      openFriends: () => friends.current?.showModal(),
+      // Wide windows have the rail; narrow ones keep the dialog.
+      openFriends: () => (matchMedia('(min-width: 1400px)').matches ? setRailOpen(true) : friends.current?.showModal()),
+      signOut: async () => { await social.logout().catch(() => {}); onSignOut() },
     }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onSignOut only uses setters and a ref
     [me, ready, refresh, railOpen, go, reopened, noMatch],
   )
   return (

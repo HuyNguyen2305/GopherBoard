@@ -173,7 +173,7 @@ export function cellOf(sq: number): { row: number; col: number; side: 'b' | 'l' 
 }
 
 /** Corners are wider than the squares between them, as on the printed board. */
-export const CORNER = 1.55
+const CORNER = 1.55
 const TRACKS = [CORNER, 1, 1, 1, 1, 1, 1, 1, 1, 1, CORNER]
 const TOTAL = TRACKS.reduce((a, b) => a + b, 0)
 /** The middle of a grid track (1-based) as a share of the board's width or height. */
