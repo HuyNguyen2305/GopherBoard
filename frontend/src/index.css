@@ -596,7 +596,6 @@ button.sq:focus-visible { z-index: 2; outline-offset: -3px; }
 .deed dl div.now { background: rgba(217, 176, 98, 0.35); font-weight: 700; }
 .deed dd { margin: 0; }
 .deed .foot { padding: 0.25rem 0.8rem 0; font-size: 0.74rem; font-style: italic; color: var(--ink-soft); }
-.deed .who-owns { padding: 0.25rem 0.8rem 0.6rem; font-size: 0.82rem; font-weight: 600; color: var(--lid); }
 .deedact { display: grid; gap: 0.35rem; padding: 0 0.8rem 0.8rem; }
 .deedact:empty { display: none; }
 .deed .deal.quiet { color: var(--lid); box-shadow: inset 0 0 0 1px var(--ink-soft); font: 400 0.95rem var(--head); padding: 0.3rem 0.6rem; min-height: 40px; }

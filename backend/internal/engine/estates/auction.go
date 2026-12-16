@@ -64,6 +64,10 @@ func (s *State) advanceAuction() {
 				break
 			}
 		}
+		if next < 0 { // cannot happen while the check above holds; ending beats a panic
+			s.endAuction()
+			return
+		}
 		a.Turn = next
 		if s.Cash[next] >= a.Bid+bidStep {
 			s.emit(Event{Kind: "bidder", P: next})

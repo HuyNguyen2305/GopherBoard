@@ -1,6 +1,6 @@
 # GopherBoard
 
-Play chess, checkers, Parcheesi, dominoes, Connect Four and Estates (a property-trading game) against an AI in the browser. The backend is Go, and
+Play chess, checkers, Parcheesi, dominoes, Connect Four and Estates (a property-trading game with Fortune cards and auctions) against an AI in the browser. The backend is Go, and
 the point of the project is practising Go concurrency: goroutines, channels,
 worker pools, `context` deadlines and the race detector.
 
