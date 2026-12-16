@@ -267,7 +267,9 @@ legend { padding: 0; margin-bottom: 0.9rem; color: var(--gilt); }
 .seats, .plog { margin: 0; padding: 0 0.8rem 0 3.3rem; list-style: none; line-height: 28px; }
 .seats li { display: flex; align-items: center; gap: 0.5rem; }
 .seats .who { font-weight: 600; flex: 1; }
-.seats .home { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.seats .home { color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.seats .who { min-width: 0; }
+@media (max-width: 1320px) { .seats, .plog { padding-left: 2.9rem; padding-right: 0.5rem; } .seats li { gap: 0.4rem; } }
 .seats li.turn .who { color: var(--lid); }
 .seats li.turn .who::after { content: ' ◂'; }
 .plog li { display: flex; align-items: center; gap: 0.5rem; }
@@ -626,7 +628,7 @@ legend { padding: 0; margin-bottom: 0.9rem; color: var(--gilt); }
 @keyframes stamp { from { transform: scale(1.3); opacity: 0; } 55% { opacity: 1; } to { transform: none; } }
 @keyframes flash { from { background: color-mix(in srgb, var(--seat) 60%, transparent); } }
 @keyframes pop { from { transform: scale(0.6); opacity: 0; } 60% { transform: scale(1.3); opacity: 1; } }
-.sq.mort { background-image: repeating-linear-gradient(135deg, transparent 0 0.7cqw, rgba(58, 42, 28, 0.2) 0.7cqw 0.9cqw); }
+.sq.mort { background-image: repeating-linear-gradient(135deg, transparent 0 0.7cqw, rgba(58, 42, 28, 0.2) 0.7cqw 0.9cqw), radial-gradient(ellipse at 30% 20%, #fffaf0, #f2e6c9 75%); }
 .sq.mort .band { filter: grayscale(1) opacity(0.6); }
 .sq .mortmark { position: absolute; left: 0; right: 0; bottom: 0.3cqw; font: italic 1.1cqw var(--body); color: #7d1f1f; }
 button.sq { cursor: pointer; transition: background-color 140ms var(--ease-out); }
