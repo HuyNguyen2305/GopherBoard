@@ -3,6 +3,7 @@ package estates
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -156,4 +157,50 @@ func TestRentEventNamesPayerPayeeAndSquare(t *testing.T) {
 	if pay == nil || pay.P != 0 || pay.To != 1 || pay.Amount != 4 || !strings.Contains(pay.Why, "Slice Street") {
 		t.Fatalf("rent event: %+v", pay)
 	}
+}
+
+// TestWriteFixture writes a recorded game for the browser's director test. Skipped unless
+// ESTATES_FIXTURE names a file: ESTATES_FIXTURE=../../../../frontend/src/estates.fixture.json go test -run WriteFixture
+func TestWriteFixture(t *testing.T) {
+	path := os.Getenv("ESTATES_FIXTURE")
+	if path == "" {
+		t.Skip("set ESTATES_FIXTURE to write the fixture")
+	}
+	e := New()
+	pos := e.StartPositionFor(seatOrder[:3])
+	s0, _ := parse(pos)
+	type step struct {
+		Events []Event        `json:"events"`
+		After  map[string]any `json:"after"`
+	}
+	out := struct {
+		Start map[string]any `json:"start"`
+		Steps []step         `json:"steps"`
+	}{Start: view(s0)}
+	kinds := map[string]bool{}
+	for n := 0; n < 400 && (len(kinds) < 9 || n < 150); n++ {
+		if st, _ := e.Status(pos); st != engine.StatusOngoing {
+			break
+		}
+		res, _ := e.BestMove(context.Background(), pos)
+		prev, _ := parse(pos)
+		pos, _ = e.Apply(pos, res.Move)
+		next, _ := parse(pos)
+		evs := newEvents(next, prev.Seq)
+		for _, ev := range evs {
+			kinds[ev.Kind] = true
+		}
+		out.Steps = append(out.Steps, step{evs, view(next)})
+	}
+	b, _ := json.Marshal(out)
+	if err := os.WriteFile(path, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%d steps, kinds %v", len(out.Steps), kinds)
+}
+
+// view keeps what the director shows, so the fixture stays small.
+func view(s *State) map[string]any {
+	return map[string]any{"pos": s.Pos, "cash": s.Cash, "owner": s.Owner, "houses": s.Houses, "mort": s.Mort,
+		"jail": s.Jail, "out": s.Out, "turn": s.Turn, "dice": s.Dice}
 }

@@ -80,10 +80,50 @@ export interface EstatesPosition {
   mort: boolean[]
   doubles: number
   dice: [number, number]
+  log: EstateEvent[] // the last 40 events, oldest first
+  seq: number // seq of the newest event
+  drawn: number // Fortune cards drawn so far
+  deck: number[] | null // always null here: the server hides the order
 }
 
+/** One thing that happened. Mirrors backend events.go: integers are always present (0 is a real seat and square). */
+export interface EstateEvent {
+  seq: number
+  kind: string
+  p: number // the player it is about
+  to: number // a seat, a square, or -1 for the bank, by kind
+  sq: number
+  amount: number
+  card: number
+  why: string
+  dice: [number, number]
+}
+
+/** The Fortune cards, in the order of backend cards.go (the server says which one was drawn by number). */
+export const CARD_TEXT = [
+  'Bank error in your favour. Collect $50.',
+  'Your pointer-lane blog goes viral. Collect $100.',
+  'A forgotten bond matures. Collect $150.',
+  'You find $20 in an old coat.',
+  "Parking at the gophers' gala. Pay $30.",
+  'Speeding on Range Road. Pay $50.',
+  'A flooded cellar. Pay the plumber $100.',
+  'Overdue library book. Pay $20.',
+  'Advance to Go. Collect $200.',
+  'Take a stroll to Gopher Gardens.',
+  'Catch the express to Channel Station.',
+  'Go back three squares.',
+  'Go directly to Jail. Do not pass Go.',
+  'It is your birthday. Every player gives you $25.',
+  'You host the dinner. Pay each player $25.',
+  'Street repairs: $25 for each house, $100 for each hotel.',
+]
+
 export function parsePosition(pos: string): EstatesPosition {
-  return JSON.parse(pos) as EstatesPosition
+  const p = JSON.parse(pos) as EstatesPosition
+  p.log ??= [] // a game stored before the event log
+  p.seq ??= 0
+  return p
 }
 
 /** Where a square sits on the 11 by 11 grid of the board (1-based rows and columns). Square 0 is Go, bottom right. */
@@ -144,45 +184,4 @@ export function rentNow(p: EstatesPosition, sq: number): number {
     return (both ? 10 : 4) * (p.dice[0] + p.dice[1])
   }
   return 0
-}
-
-const at = (sq: number) => BOARD[sq].name
-
-/**
- * What one move did, in words, from the position before it and after it. The server keeps no
- * history of events, so the browser works it out from consecutive positions.
- * `name` turns a seat index into what the log should call that player.
- */
-export function describeMove(before: EstatesPosition, after: EstatesPosition, by: number, move: string, name: (i: number) => string): string | null {
-  const me = name(by)
-  const [verb, arg] = move.split(':')
-  const sq = Number(arg)
-  switch (verb) {
-    case 'roll': {
-      const [d1, d2] = after.dice
-      const landed = after.pos[by]
-      const parts = [`${me} rolled ${d1} and ${d2}`]
-      if (before.jail[by] > 0 && after.jail[by] > 0) {
-        parts.push('and stayed in jail')
-      } else if (after.jail[by] > 0) {
-        parts.push(d1 === d2 && before.doubles === 2 ? 'and went to jail for three doubles' : 'and went to jail')
-      } else {
-        parts.push(`and landed on ${at(landed)}`)
-        if (landed < before.pos[by]) parts.push('after passing Go')
-        const payee = after.cash.findIndex((c, i) => i !== by && c > before.cash[i])
-        if (BOARD[landed].kind === 'tax') parts.push(`and paid ${money(BOARD[landed].tax!)}`)
-        else if (payee >= 0) parts.push(`and paid ${name(payee)} ${money(after.cash[payee] - before.cash[payee])}`)
-      }
-      if (after.out[by] && !before.out[by]) parts.push('and went bankrupt')
-      return parts.join(' ')
-    }
-    case 'buy': return `${me} bought ${at(before.pos[by])} for ${money(BOARD[before.pos[by]].price!)}`
-    case 'pass': return `${me} passed on ${at(before.pos[by])}`
-    case 'jail-pay': return `${me} paid $50 to leave jail`
-    case 'build': return `${me} built ${after.houses[sq] === 5 ? 'a hotel' : 'a house'} on ${at(sq)}`
-    case 'sell': return `${me} sold ${before.houses[sq] === 5 ? 'a hotel' : 'a house'} on ${at(sq)}`
-    case 'mortgage': return `${me} mortgaged ${at(sq)}`
-    case 'unmortgage': return `${me} lifted the mortgage on ${at(sq)}`
-    default: return null // ending a turn says nothing
-  }
 }

@@ -654,3 +654,10 @@ button.sq:focus-visible { z-index: 2; outline-offset: -3px; }
 @media (max-width: 1180px) { .tab.soon { display: none; } }
 
 .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Ledger: one line per change, with who gained or lost beside it */
+.plog.ledger li { flex-wrap: wrap; row-gap: 2px; }
+.plog .lg-text { flex: 1 1 100%; }
+.lg-delta { font-variant-numeric: tabular-nums; font-size: .78em; font-weight: 600; margin-left: 1.5em; }
+.lg-delta.up { color: #7fd69a; }
+.lg-delta.down { color: #f0908a; }

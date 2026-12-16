@@ -2,10 +2,13 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Re
 import type { Game, Seat } from './api'
 import { SEAT_HUE } from './dominoes'
 import {
-  BOARD, GRID, GROUP_INK, GROUP_NAME, JAIL, MAX_ROUNDS, anchor, cellOf, describeMove, liftCost, money, parsePosition, rentNow,
+  BOARD, GRID, GROUP_INK, GROUP_NAME, JAIL, MAX_ROUNDS, anchor, cellOf, liftCost, money, parsePosition, rentNow,
   type EstatesPosition,
 } from './estates'
+import { describeEvent } from './estatesDirector'
+import { Ledger } from './Ledger'
 import { Die } from './ParcheesiGame'
+import { useDirector } from './useDirector'
 import { RulesButton } from './Rules'
 
 const cap = (c: string) => c[0].toUpperCase() + c.slice(1)
@@ -126,27 +129,22 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
   play: (move: string) => Promise<void>
   onExit: () => void
 }) {
-  const pos = useMemo(() => parsePosition(game.position), [game.position])
-  const me = (pos.seats as string[]).indexOf(humanColor)
-  const done = game.status !== 'ongoing'
+  const server = useMemo(() => parsePosition(game.position), [game.position])
+  const me = (server.seats as string[]).indexOf(humanColor)
+  const name = (i: number) => (i === me ? 'You' : (game.players.find((p) => p.color === server.seats[i])?.name ?? cap(server.seats[i])))
+  // The server's position is where the game is; the director shows it one recorded event at a time,
+  // and the table below reads what the director shows (`pos`) so every change can be seen.
+  const dir = useDirector(server, name)
+  const pos: EstatesPosition = useMemo(() => ({ ...server, ...dir.shown }), [server, dir.shown])
+  const done = game.status !== 'ongoing' && !dir.busy
   const [picked, setPicked] = useState<number | null>(null)
-  const can = (m: string) => myTurn && legal.includes(m)
-  const name = (i: number) => (i === me ? 'You' : (game.players.find((p) => p.color === pos.seats[i])?.name ?? cap(pos.seats[i])))
+  const can = (m: string) => myTurn && !dir.busy && legal.includes(m)
   const winner = done && game.status !== 'draw' ? (game.status.replace('_won', '') as Seat) : null
   const standing = pos.out.filter((o) => !o).length
+  const playing = dir.playing
 
   // The square whose deed is on show: the one you just landed on, else the one you clicked.
-  const focus = pos.phase === 'land' && myTurn ? pos.pos[me] : picked
-
-  // What happened, in words. The server sends positions, not events, so the browser compares neighbours.
-  const [seen, setSeen] = useState<{ count: number; pos: EstatesPosition; prev: EstatesPosition | null }>({ count: game.moves.length, pos, prev: null })
-  const [log, setLog] = useState<{ by: string; text: string }[]>([])
-  if (game.moves.length !== seen.count) {
-    const last = game.moves.at(-1)
-    const text = last && game.moves.length === seen.count + 1 ? describeMove(seen.pos, pos, pos.seats.indexOf(last.by as never), last.move, name) : null
-    setSeen({ count: game.moves.length, pos, prev: seen.pos })
-    if (text && last) setLog((l) => [{ by: last.by, text }, ...l].slice(0, 30))
-  }
+  const focus = pos.phase === 'land' && myTurn && !dir.busy ? pos.pos[me] : picked
 
   // Pawns walk square by square (a jump to jail is one slide). The layout changes first, then each pawn is
   // animated from where it was to where it now is, through the squares in between.
@@ -178,7 +176,7 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
         const p = xy(squares[k - 1])
         return [go([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - hop]), go(q)]
       })
-      const walk = Math.max(260, (squares.length - 1) * 110)
+      const walk = Math.max(260, (squares.length - 1) * 180)
       el.animate(frames, { duration: walk, easing: 'linear' })
       el.firstElementChild?.animate(
         [{ transform: 'scale(1.14, 0.84)' }, { transform: 'scale(0.96, 1.07)', offset: 0.5 }, { transform: 'none' }],
@@ -187,7 +185,9 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
     })
   })
 
-  const status = done
+  const status = dir.busy
+    ? ((playing && describeEvent(playing, name)) ?? `${name(pos.turn)} ${pos.turn === me ? 'are' : 'is'} playing…`)
+    : done
     ? game.status === 'draw'
       ? 'A tie in wealth at the round limit.'
       : `${winner === humanColor ? 'You win' : `${name((pos.seats as string[]).indexOf(winner!))} wins`}${standing > 1 ? ' with the most wealth at the round limit.' : ': everyone else is bankrupt.'}`
@@ -198,7 +198,7 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
     : pos.doubles > 0 ? 'Doubles! Roll again.'
     : 'Your turn: roll the dice.'
 
-  const lastRoll = game.moves.at(-1)?.move === 'roll'
+  const rolling = playing?.kind === 'roll'
   const pick = (sq: number) => {
     setPicked((p) => (p === sq ? null : sq))
     // Narrow screens show the deed under the board: bring it into view (on a wide one it is hidden, so this does nothing).
@@ -249,9 +249,9 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
                 <span className="swatch" style={hue(c)} aria-hidden="true" />
                 <span className="who">{name(i)}<span className="sr"> is on {BOARD[pos.pos[i]].name}</span></span>
                 <span className="home">{pos.out[i] ? 'bankrupt' : pos.jail[i] > 0 ? `jail · ${money(pos.cash[i])}` : money(pos.cash[i])}</span>
-                {seen.prev && pos.cash[i] !== seen.prev.cash[i] && (
-                  <b key={seen.count} className={`delta ${pos.cash[i] > seen.prev.cash[i] ? 'up' : 'down'}`} aria-hidden="true">
-                    {pos.cash[i] > seen.prev.cash[i] ? '+' : '−'}{money(Math.abs(pos.cash[i] - seen.prev.cash[i]))}
+                {playing && dir.ledger[0]?.seq === playing.seq && dir.ledger[0].delta[i] && (
+                  <b key={playing.seq} className={`delta ${dir.ledger[0].delta[i] > 0 ? 'up' : 'down'}`} aria-hidden="true">
+                    {dir.ledger[0].delta[i] > 0 ? '+' : '−'}{money(Math.abs(dir.ledger[0].delta[i]))}
                   </b>
                 )}
               </li>
@@ -260,16 +260,8 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
           <p className="round">Round {Math.min(pos.round, MAX_ROUNDS)} of {MAX_ROUNDS}</p>
         </section>
         <section className="score" aria-label="What happened">
-          <h2>What happened</h2>
-          <ol className="plog">
-            {log.slice(0, 12).map((e, i) => (
-              <li key={i}>
-                <span className="swatch" style={hue(e.by)} aria-hidden="true" />
-                {e.text}
-              </li>
-            ))}
-            {log.length === 0 && <li className="empty">Nothing yet</li>}
-          </ol>
+          <h2>Ledger</h2>
+          <Ledger lines={dir.ledger} seats={pos.seats} name={name} />
         </section>
         <button className="leave" onClick={onExit}>← Leave the table</button>
         <RulesButton game="estates" />
@@ -286,13 +278,13 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
           <div className="eboard" ref={boardRef} style={{ gridTemplateColumns: GRID, gridTemplateRows: GRID }}>
             {BOARD.map((_, sq) => (
               <Square key={sq} sq={sq} pos={pos} focus={focus === sq} onPick={pick}
-                fresh={!!seen.prev && seen.prev.owner[sq] !== pos.owner[sq]} freshHouse={!!seen.prev && seen.prev.houses[sq] !== pos.houses[sq]} />
+                fresh={playing?.kind === 'buy' && playing.sq === sq} freshHouse={(playing?.kind === 'build' || playing?.kind === 'sell') && playing.sq === sq} />
             ))}
             <div className={`ecentre${focus !== null && buyable(focus) ? ' withdeed' : ''}`}>
               <p className="emark" aria-hidden="true">Estates</p>
-              <div className="edice" key={game.moves.length}>
-                <Die n={pos.dice[0]} rolling={lastRoll} />
-                <Die n={pos.dice[1]} rolling={lastRoll} />
+              <div className="edice" key={dir.rollSeq}>
+                <Die n={pos.dice[0]} rolling={rolling} />
+                <Die n={pos.dice[1]} rolling={rolling} />
               </div>
               <div className="estage-in">{stage}</div>
             </div>
