@@ -6,8 +6,9 @@ import {
   type EstatesPosition,
 } from './estates'
 import { describeEvent } from './estatesDirector'
+import { DiceTray } from './DiceTray'
 import { Ledger } from './Ledger'
-import { Die } from './ParcheesiGame'
+import { Piece, PIECE } from './Pieces'
 import { useDirector } from './useDirector'
 import { RulesButton } from './Rules'
 
@@ -39,19 +40,6 @@ function Glyph({ kind, name }: { kind: string; name: string }) {
   const d = kind === 'util' ? (name.startsWith('Water') ? GLYPHS.water : GLYPHS.power) : GLYPHS[kind]
   if (!d) return null
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
-}
-
-/** A turned pawn: head, collar, waist and foot, shaded the same way whatever the seat colour. */
-function Pawn() {
-  return (
-    <svg className="pw" viewBox="0 0 24 34" aria-hidden="true">
-      <ellipse className="pw-shadow" cx="12" cy="31.200" rx="9.500" ry="2.300" />
-      <path className="pw-body" d="M12 3.200a4.600 4.600 0 0 0-2.600 8.400c-1.600 1.500-2.300 4-3.100 7.400H5.600c-1.200 0-2 .9-2 2v1.800h16.800V21c0-1.100-.8-2-2-2h-.7c-.8-3.400-1.500-5.900-3.100-7.400A4.600 4.600 0 0 0 12 3.200ZM3.600 25.600h16.800c.9 0 1.600.7 1.600 1.600v2.200H2V27.200c0-.9.700-1.600 1.600-1.600Z" />
-      <path className="pw-light" d="M12 3.200a4.600 4.600 0 0 0-2.600 8.400c-1.600 1.500-2.300 4-3.100 7.400H5.600c-1.200 0-2 .9-2 2v1.800h16.800V21c0-1.100-.8-2-2-2h-.7c-.8-3.400-1.500-5.900-3.100-7.400A4.600 4.600 0 0 0 12 3.200ZM3.600 25.600h16.800c.9 0 1.600.7 1.600 1.600v2.200H2V27.200c0-.9.700-1.600 1.600-1.600Z" fill="url(#pawn-shade)" />
-      <ellipse cx="10.200" cy="7" rx="1.500" ry="2.200" fill="#fff" opacity=".55" transform="rotate(20 10.200 7)" />
-      <path d="M6.200 19.200h11.600M4 25.600h16" stroke="rgba(0,0,0,.28)" strokeWidth=".8" fill="none" />
-    </svg>
-  )
 }
 
 /** One printed square. The colour band sits on the edge that faces the middle of the board. */
@@ -229,7 +217,7 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
       <div className="eact">
         {can('buy') && <button className="deal" onClick={() => void play('buy')}>Buy for {money(BOARD[pos.pos[me]].price!)}</button>}
         {can('pass') && <button className="deal quiet" onClick={() => void play('pass')}>Pass</button>}
-        {can('roll') && <button className="deal" onClick={() => void play('roll')}>{pos.doubles > 0 ? 'Roll again' : 'Roll the dice'}</button>}
+        {can('roll') && <button className="deal roll" onClick={() => void play('roll')}>{pos.doubles > 0 ? 'Roll again' : 'Roll the dice'}</button>}
         {can('jail-pay') && <button className="deal quiet" onClick={() => void play('jail-pay')}>Pay $50 to leave jail</button>}
         {can('end') && <button className="deal" onClick={() => void play('end')}>End turn</button>}
       </div>
@@ -246,8 +234,8 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
           <ul className="seats">
             {pos.seats.map((c, i) => (
               <li key={c} className={`${i === pos.turn && !done ? 'turn' : ''}${pos.out[i] ? ' out' : ''}`}>
-                <span className="swatch" style={hue(c)} aria-hidden="true" />
-                <span className="who">{name(i)}<span className="sr"> is on {BOARD[pos.pos[i]].name}</span></span>
+                <span className="swatch pc" style={hue(c)} aria-hidden="true"><svg viewBox="0 0 30 30"><g className="pw-body">{PIECE[c].art()}</g></svg></span>
+                <span className="who">{name(i)}<span className="sr"> plays the {PIECE[c].name} and is on {BOARD[pos.pos[i]].name}</span></span>
                 <span className="home">{pos.out[i] ? 'bankrupt' : pos.jail[i] > 0 ? `jail · ${money(pos.cash[i])}` : money(pos.cash[i])}</span>
                 {playing && dir.ledger[0]?.seq === playing.seq && dir.ledger[0].delta[i] && (
                   <b key={playing.seq} className={`delta ${dir.ledger[0].delta[i] > 0 ? 'up' : 'down'}`} aria-hidden="true">
@@ -283,8 +271,7 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
             <div className={`ecentre${focus !== null && buyable(focus) ? ' withdeed' : ''}`}>
               <p className="emark" aria-hidden="true">Estates</p>
               <div className="edice" key={dir.rollSeq}>
-                <Die n={pos.dice[0]} rolling={rolling} />
-                <Die n={pos.dice[1]} rolling={rolling} />
+                <DiceTray dice={pos.dice} rolling={rolling} doubles={pos.dice[0] > 0 && pos.dice[0] === pos.dice[1] && !dir.busy && pos.doubles > 0} />
               </div>
               <div className="estage-in">{stage}</div>
             </div>
@@ -314,7 +301,7 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
                     className={`tok${i === pos.turn && !done ? ' turn' : ''}${pos.jail[i] > 0 ? ' jailed' : ''}`}
                     style={{ ...hue(c), left: `${(a.x + dx) * 100}%`, top: `${(a.y + dy) * 100}%` }}
                   >
-                    <span className="pw-wrap"><Pawn /></span>
+                    <span className="pw-wrap"><Piece seat={c} /></span>
                   </span>
                 )
               })}

@@ -661,3 +661,81 @@ button.sq:focus-visible { z-index: 2; outline-offset: -3px; }
 .lg-delta { font-variant-numeric: tabular-nums; font-size: .78em; font-weight: 600; margin-left: 1.5em; }
 .lg-delta.up { color: #7fd69a; }
 .lg-delta.down { color: #f0908a; }
+
+/* ======== Estates look v3: a lithographed toy-box tabletop ======== */
+/* the walnut frame with a gilt inlay, and darker printed rules between the squares */
+.board-frame.estframe { padding: 10px; border-radius: 8px; background: linear-gradient(160deg, #8a5a30, #4d2e15 60%, #3a210e); box-shadow: inset 0 0 0 2px rgba(255, 224, 160, 0.4), inset 0 0 0 6px #3a210e, inset 0 0 0 7px rgba(255, 224, 160, 0.25), 0 22px 34px -14px rgba(0, 0, 0, 0.75); }
+.eboard { background: #2b1a0e; }
+
+/* squares: warm paper, bold serif names, prices on little tags, glossy colour bands that lift on hover */
+.sq { background: radial-gradient(ellipse at 30% 20%, #fffaf0, #f2e6c9 75%); transition: transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out); }
+.sq .nm { font: 400 1.66cqw/1.08 var(--head); letter-spacing: 0.01em; }
+.sq .pr { font: 600 1.22cqw/1 var(--body); font-style: normal; padding: 0.22cqw 0.7cqw; border-radius: 0.6cqw; background: #4a2f19; color: #f7e9c6; }
+.sq .band { background: linear-gradient(rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0) 46%, rgba(0, 0, 0, 0.2)), var(--band); box-shadow: inset 0 0 0 0.2cqw rgba(255, 255, 255, 0.35), 0 0.15cqw 0 rgba(43, 26, 14, 0.5); }
+.sq.s-b .band, .sq.s-t .band { flex-basis: 27%; } .sq.s-l .band, .sq.s-r .band { flex-basis: 27%; }
+.sq.k-rail svg, .sq.k-util svg { width: 3.2cqw; height: 3.2cqw; color: #4a2f19; }
+.sq.k-fortune { background: radial-gradient(circle at 50% 38%, #93303f, #4a1420 80%); }
+.sq.k-fortune svg { width: 3.8cqw; height: 3.8cqw; filter: drop-shadow(0 0.2cqw 0 rgba(0, 0, 0, 0.5)); }
+.sq.k-tax { background: radial-gradient(ellipse at 30% 20%, #f1f3e8, #d6dcc4 80%); }
+/* corners: a field of colour each, so the four corners can be told apart at a glance */
+.sq.s-corner { color: #fff8e6; }
+.sq.k-go { background: radial-gradient(circle at 50% 40%, #3f9a5a, #1f5a34); }
+.sq.k-jail { background: radial-gradient(circle at 50% 40%, #ee9a4a, #b35f1b); }
+.sq.k-parking { background: radial-gradient(circle at 50% 40%, #de5a4e, #8f241c); }
+.sq.k-gojail { background: radial-gradient(circle at 50% 40%, #4f7fd0, #223f7d); }
+.sq.s-corner .nm, .sq.k-gojail .nm, .sq.k-jail .nm { color: #fff8e6; font-size: 2.7cqw; text-shadow: 0 0.2cqw 0 rgba(0, 0, 0, 0.35); }
+.sq.s-corner svg { width: 5cqw; height: 5cqw; color: #fff8e6; filter: drop-shadow(0 0.25cqw 0 rgba(0, 0, 0, 0.35)); }
+.sq.s-corner .pr { background: rgba(0, 0, 0, 0.28); color: #fff8e6; }
+@media (hover: hover) and (pointer: fine) {
+  button.sq:hover { background-color: transparent; transform: translateY(-0.4cqw) scale(1.035); z-index: 3; box-shadow: 0 1cqw 1.4cqw -0.3cqw rgba(0, 0, 0, 0.55); }
+}
+button.sq:active { transform: scale(0.98); }
+
+/* the middle: rays out of the wordmark, like the lid of the box */
+.ecentre { background: repeating-conic-gradient(from 0deg at 50% 44%, rgba(235, 190, 100, 0.13) 0 6deg, transparent 6deg 12deg), radial-gradient(ellipse at 50% 44%, #8a2a3b 0%, #4f1626 52%, #2c0c15 100%); box-shadow: inset 0 0 0 1px var(--gilt-dim), inset 0 0 0 5px #2c0c15, inset 0 0 0 6px rgba(217, 176, 98, 0.5), inset 0 0 6cqw rgba(0, 0, 0, 0.5); }
+.emark { font-size: 8.4cqw; transform: rotate(-3deg); background: linear-gradient(#fbe3a0, #d3a24a 52%, #93692a); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 0.4cqw 0 rgba(0, 0, 0, 0.55)); padding-bottom: 0.4cqw; }
+.emark::after { transform: rotate(0); filter: none; }
+
+/* the dice tray: green baize in a walnut rim, the dice thrown in */
+.edice { gap: 0; }
+.dtray { position: relative; }
+.dfelt { display: flex; gap: 2.2cqw; padding: 2.2cqw 3cqw; border-radius: 1.6cqw; background: repeating-linear-gradient(35deg, rgba(255, 255, 255, 0.035) 0 0.3cqw, transparent 0.3cqw 0.6cqw), radial-gradient(ellipse at 50% 40%, #2a7a4c, #165032 85%); box-shadow: inset 0 0.5cqw 1.2cqw rgba(0, 0, 0, 0.6), 0 0 0 0.8cqw #6a4424, 0 0 0 1cqw #2b1a0c, 0 1.2cqw 1.8cqw 0.6cqw rgba(0, 0, 0, 0.5); }
+.dtray.throwing .dfelt { animation: thud 780ms var(--ease-out); }
+@keyframes thud { 0%, 52% { transform: none; } 58% { transform: translateY(0.35cqw) scale(1.008); } 100% { transform: none; } }
+.dribbon { position: absolute; left: 50%; bottom: -2.9cqw; transform: translateX(-50%); margin: 0; padding: 0.35cqw 2.6cqw; font: 400 1.9cqw/1.1 var(--head); letter-spacing: 0.08em; text-transform: uppercase; color: #fff4dc; background: #b8352c; clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%); box-shadow: 0 0.3cqw 0 rgba(0, 0, 0, 0.4); animation: ribbon 360ms var(--ease-out) both; white-space: nowrap; }
+@keyframes ribbon { from { opacity: 0; transform: translateX(-50%) translateY(-0.8cqw) scale(0.9); } }
+.edice .die { width: 9cqw; height: 9cqw; padding: 1.3cqw; border-radius: 1.8cqw; background: linear-gradient(150deg, #fffdf6, #ebdcb6); }
+.edice .die i { width: 1.7cqw; height: 1.7cqw; }
+.edice .die i.on { background: #2a1a10; box-shadow: inset 0 0.2cqw 0.3cqw rgba(0, 0, 0, 0.5); }
+
+/* the roll button is a brass lid you press down */
+.deal.roll { background: linear-gradient(#f6dc92, #cf9f47 55%, #b88a35); color: #3a2208; font: 400 1.5rem/1 var(--head); letter-spacing: 0.02em; border-radius: 999px; box-shadow: inset 0 1px 0 #fff3c4, 0 4px 0 #6d4c14, 0 10px 14px -4px rgba(0, 0, 0, 0.6); transition: transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out); }
+.deal.roll:active { transform: translateY(3px); box-shadow: inset 0 1px 0 #fff3c4, 0 1px 0 #6d4c14, 0 3px 6px -2px rgba(0, 0, 0, 0.6); }
+@media (hover: hover) and (pointer: fine) { .deal.roll:hover { background-color: transparent; filter: brightness(1.07); } }
+
+/* the pieces: four different figures, each painted in its seat's colour */
+.tok { width: 4.9%; aspect-ratio: 1; margin: -4.2% 0 0 -2.45%; }
+.pw-body { stroke: rgba(30, 16, 6, 0.7); stroke-width: 0.8; stroke-linejoin: round; }
+.pw-body .pw-trim { fill: #f6ecd2; }
+.pw-body .pw-glass { fill: #d4e9f4; stroke-width: 0.4; }
+.pw-body .pw-tyre { fill: #1d1510; }
+.pw-body .pw-hub { fill: #d9d2c0; stroke: none; }
+.pw-body .pw-mast { fill: none; stroke: #4a2f19; stroke-width: 1.1; stroke-linecap: round; }
+.pw-body .pw-eye { fill: #1d1510; stroke: none; }
+.pw-shine { pointer-events: none; }
+.pw-shine * { fill: url(#pawn-shade) !important; stroke: none !important; }
+.pw-shine .pw-mast { display: none; }
+.swatch.pc { display: inline-block; width: 1.9rem; height: 1.9rem; background: none; box-shadow: none; border: 0; vertical-align: middle; }
+.swatch.pc svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.swatch.pc .pw-body { fill: var(--seat); }
+
+@media (prefers-reduced-motion: reduce) { .dtray.throwing .dfelt, .dribbon { animation: none; } .deal.roll { transition: none; } }
+
+/* the ledger reads like a cash book: small lines, who gained or lost on the right */
+.plog.ledger { max-height: 36vh; line-height: 1.25; font-size: 0.84rem; padding-right: 0.5rem; }
+.plog.ledger li { display: grid; grid-template-columns: 0.7rem 1fr; column-gap: 0.5rem; align-items: start; padding: 0.32rem 0; border-bottom: 1px dotted rgba(122, 90, 48, 0.4); }
+.plog.ledger .swatch { margin-top: 0.3rem; width: 0.6rem; height: 0.6rem; }
+.plog.ledger .lg-text { grid-column: 2; }
+.plog.ledger .lg-delta { grid-column: 2; margin: 0.1rem 0 0; font-size: 0.78rem; }
+.plog.ledger .lg-delta.up { color: #2f7d46; } .plog.ledger .lg-delta.down { color: #a3261f; }
+.tok { width: 5.8%; margin: -4.9% 0 0 -2.9%; }
