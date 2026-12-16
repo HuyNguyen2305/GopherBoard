@@ -80,3 +80,4 @@ design review and code review skills and log the result under "Reviews".
   promotion picker, checkers transposition table / move ordering.
 
 | 2026-12-16 | Friends sidebar (design skills applied by hand, no full review yet) | Rail opaque, docks at 1400px; "AI yellow" still wraps in the Estates seat list at 1410px (pre-existing narrow column) | fixed in the next commit: stale "Invited" after switching mode, rail state lost between pages, confirm before leaving a game by Accept, lobby pick rule tested | done |
+| 2026-12-16 | Review of the rail rework + Mongo fix (ponytail-review, audit) | rail stayed open across sign-out/in; mistyped friend name was wiped; PRODUCT.md stale; CORNER export unused; no dead files | all 4 fixed |

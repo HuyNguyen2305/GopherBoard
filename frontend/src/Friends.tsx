@@ -32,14 +32,18 @@ export function FriendsRail({ invite }: { invite?: { picked: string[]; toggle: (
 
   if (!me) return null
 
+  // Runs an action, shows its failure (or `ok`), reloads the lists, and says whether it worked.
   const run = (f: () => Promise<unknown>, ok?: string) => async () => {
+    let worked = true
     try {
       await f()
       setNote(ok ?? null)
     } catch (err) {
+      worked = false
       setNote((err as Error).message)
     }
     refresh()
+    return worked
   }
   const accept = (gameId: string) => async () => {
     // Accepting opens that game, so ask first when a game is open (its address carries ?game=).
@@ -117,7 +121,7 @@ export function FriendsRail({ invite }: { invite?: { picked: string[]; toggle: (
           {friends.length === 0 && <li className="empty" inert={!open}>No friends yet. Add one below.</li>}
         </ul>
 
-        <form className="frail-add" inert={!open} onSubmit={(e) => { e.preventDefault(); const n = who.trim(); run(() => social.requestFriend(n), `Request sent to ${n}.`)().then(() => setWho('')) }}>
+        <form className="frail-add" inert={!open} onSubmit={(e) => { e.preventDefault(); const n = who.trim(); run(() => social.requestFriend(n), `Request sent to ${n}.`)().then((worked) => worked && setWho('')) }}>
           <input value={who} onChange={(e) => setWho(e.target.value)} maxLength={20} placeholder="Add by username" aria-label="Add a friend by username" required />
           <button className="fbtn on">Add</button>
         </form>

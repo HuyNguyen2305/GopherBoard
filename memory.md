@@ -100,3 +100,5 @@ The data is small and mostly about users, so a plain document store is enough. *
 - MongoDB: live-tested on Atlas 2026-12-16. Found and fixed two bugs in main.go (cancelled ctx before the users store; startup log printed the full URI with the password). Keep MONGO_URI in the shell environment, never in a file that is committed.
 
 - Friends rail owns friend actions at >=1400px (add, remove with confirm, sign out, accept/decline); the header name opens it (`openFriends` checks the viewport) and the dialog remains for narrower windows. Esc / outside click close it. Header badge hidden >=1400 (rail carries it).
+
+- Login is rate limited ("too many attempts, wait a minute"): headless test drivers that sign in repeatedly get flaky; wait 70s between runs.
