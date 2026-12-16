@@ -60,7 +60,7 @@ func TestFortuneSquareDrawsAndRecordsTheCard(t *testing.T) {
 		t.Fatalf("drawn %d, card events %d, cash %d", s.Drawn, cardEvents(s), s.Cash[0])
 	}
 	for _, e := range s.Log {
-		if e.Kind == "card" && (e.P != 0 || e.Card != cBankError) {
+		if e.Kind == "card" && (e.P != 0 || e.Card != cBankError || e.Why != cards[cBankError].Text) {
 			t.Fatalf("card event %+v", e)
 		}
 	}

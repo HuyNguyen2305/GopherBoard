@@ -1,4 +1,4 @@
-import { BOARD, CARD_TEXT, money, type EstateEvent, type EstatesPosition } from './estates.ts'
+import { BOARD, money, type EstateEvent, type EstatesPosition } from './estates.ts'
 
 /** What the table shows right now. The director moves it forward one event at a time. */
 export interface Presented {
@@ -69,6 +69,17 @@ export function beatMs(e: EstateEvent, reduced: boolean): number {
   return reduced ? Math.round(ms * 0.4) : ms
 }
 
+/**
+ * What to do with a position that arrived, given the newest event already queued or shown:
+ * nothing (same seq), play the events it adds, or show it as it is (events were lost: a long
+ * absence or a restart, so the log no longer joins up with what was seen).
+ */
+export function planUpdate(seen: number, p: Pick<EstatesPosition, 'seq' | 'log'>): { kind: 'same' } | { kind: 'snap' } | { kind: 'play'; events: EstateEvent[] } {
+  if (p.seq === seen) return { kind: 'same' }
+  const events = p.log.filter((e) => e.seq > seen)
+  return events.length > 0 && events[0].seq === seen + 1 ? { kind: 'play', events } : { kind: 'snap' }
+}
+
 /** One line of the ledger: what happened, who gained or lost, and what everyone holds afterwards. */
 export interface LedgerLine {
   seq: number
@@ -92,7 +103,7 @@ export function describeEvent(e: EstateEvent, who: (seat: number) => string): st
     case 'sell': return `${me} sold a house on ${at} for ${money(e.amount)}`
     case 'mortgage': return `${me} mortgaged ${at} for ${money(e.amount)}`
     case 'unmortgage': return `${me} lifted the mortgage on ${at} for ${money(e.amount)}`
-    case 'card': return `${me} drew: ${CARD_TEXT[e.card]}`
+    case 'card': return `${me} drew: ${e.why}`
     case 'jail': return `${me} went to jail`
     case 'jailtry': return `${me} stayed in jail`
     case 'free': return `${me} is out of jail`

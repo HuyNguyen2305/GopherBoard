@@ -99,26 +99,6 @@ export interface EstateEvent {
   dice: [number, number]
 }
 
-/** The Fortune cards, in the order of backend cards.go (the server says which one was drawn by number). */
-export const CARD_TEXT = [
-  'Bank error in your favour. Collect $50.',
-  'Your pointer-lane blog goes viral. Collect $100.',
-  'A forgotten bond matures. Collect $150.',
-  'You find $20 in an old coat.',
-  "Parking at the gophers' gala. Pay $30.",
-  'Speeding on Range Road. Pay $50.',
-  'A flooded cellar. Pay the plumber $100.',
-  'Overdue library book. Pay $20.',
-  'Advance to Go. Collect $200.',
-  'Take a stroll to Gopher Gardens.',
-  'Catch the express to Channel Station.',
-  'Go back three squares.',
-  'Go directly to Jail. Do not pass Go.',
-  'It is your birthday. Every player gives you $25.',
-  'You host the dinner. Pay each player $25.',
-  'Street repairs: $25 for each house, $100 for each hotel.',
-]
-
 export function parsePosition(pos: string): EstatesPosition {
   const p = JSON.parse(pos) as EstatesPosition
   p.log ??= [] // a game stored before the event log

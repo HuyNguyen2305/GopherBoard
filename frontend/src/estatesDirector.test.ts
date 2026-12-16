@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type { EstateEvent } from './estates.ts'
-import { applyEvent, beatMs, describeEvent, presentedOf, type Presented } from './estatesDirector.ts'
+import { applyEvent, beatMs, describeEvent, planUpdate, presentedOf, type Presented } from './estatesDirector.ts'
 
 const start = (): Presented => ({
   pos: [0, 0], cash: [1500, 1500], owner: Array(40).fill(-1), houses: Array(40).fill(0), mort: Array(40).fill(false),
@@ -79,8 +79,27 @@ test('events are told in words for the ledger', () => {
   assert.equal(describeEvent(ev({ kind: 'pay', p: 0, to: 1, amount: 4, why: 'rent, Slice Street' }), who), 'Red paid Blue $4 (rent, Slice Street)')
   assert.equal(describeEvent(ev({ kind: 'pay', p: 1, to: -1, amount: 200, why: 'Income Tax' }), who), 'Blue paid the bank $200 (Income Tax)')
   assert.equal(describeEvent(ev({ kind: 'roll', p: 0, dice: [3, 3] }), who), 'Red rolled 3 and 3 — doubles')
-  assert.equal(describeEvent(ev({ kind: 'card', p: 1, card: 8 }), who), 'Blue drew: Advance to Go. Collect $200.')
+  assert.equal(describeEvent(ev({ kind: 'card', p: 1, card: 8, why: 'Advance to Go. Collect $200.' }), who), 'Blue drew: Advance to Go. Collect $200.')
   assert.equal(describeEvent(ev({ kind: 'bankrupt', p: 0, to: 1 }), who), 'Red is bankrupt; everything goes to Blue')
   assert.equal(describeEvent(ev({ kind: 'win', p: -1 }), who), 'The game ended in a tie')
   assert.equal(describeEvent(ev({ kind: 'turn', p: 1 }), who), null)
+})
+
+test('an update plays only the events not seen yet, in order, however many arrive together', () => {
+  const log = [3, 4, 5, 6].map((seq) => ev({ seq }))
+  assert.deepEqual(planUpdate(2, { seq: 6, log }), { kind: 'play', events: log })
+  assert.deepEqual(planUpdate(4, { seq: 6, log }), { kind: 'play', events: log.slice(2) })
+})
+
+test('a page opened mid-game or a position with nothing new plays nothing', () => {
+  const log = [3, 4].map((seq) => ev({ seq }))
+  assert.deepEqual(planUpdate(4, { seq: 4, log }), { kind: 'same' }) // a reload starts "seen" at the server seq
+  assert.deepEqual(planUpdate(0, { seq: 0, log: [] }), { kind: 'same' })
+})
+
+test('when the log no longer joins up with what was seen, the table is shown as the server has it', () => {
+  const log = [10, 11].map((seq) => ev({ seq }))
+  assert.deepEqual(planUpdate(3, { seq: 11, log }), { kind: 'snap' }) // 4..9 fell off the log
+  assert.deepEqual(planUpdate(9, { seq: 9, log: [] }) , { kind: 'same' })
+  assert.deepEqual(planUpdate(5, { seq: 7, log: [] }), { kind: 'snap' }) // a position that lost its log
 })

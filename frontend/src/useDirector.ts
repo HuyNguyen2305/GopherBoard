@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { EstateEvent, EstatesPosition } from './estates.ts'
-import { applyEvent, beatMs, describeEvent, presentedOf, type LedgerLine, type Presented } from './estatesDirector.ts'
+import { applyEvent, beatMs, describeEvent, planUpdate, presentedOf, type LedgerLine, type Presented } from './estatesDirector.ts'
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -53,9 +53,9 @@ export function useDirector(pos: EstatesPosition, who: (seat: number) => string)
   }
 
   useEffect(() => {
-    const fresh = pos.log.filter((e) => e.seq > seen.current)
-    if (pos.seq === seen.current) return
-    if (fresh.length === 0 || fresh[0].seq !== seen.current + 1) {
+    const plan = planUpdate(seen.current, pos)
+    if (plan.kind === 'same') return
+    if (plan.kind === 'snap') {
       // Events were lost (a long absence, a restart): show the server's table, nothing to replay.
       queue.current = []
       window.clearTimeout(timer.current)
@@ -65,7 +65,7 @@ export function useDirector(pos: EstatesPosition, who: (seat: number) => string)
       setSettled(pos.seq)
       setPlaying(null)
     } else {
-      queue.current.push(...fresh)
+      queue.current.push(...plan.events)
       if (timer.current === undefined) step()
     }
     seen.current = pos.seq
@@ -73,7 +73,7 @@ export function useDirector(pos: EstatesPosition, who: (seat: number) => string)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos])
 
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  useEffect(() => () => { window.clearTimeout(timer.current); timer.current = undefined }, [])
 
   return { shown, playing, busy: playing !== null || settled !== pos.seq, ledger, rollSeq }
 }

@@ -11,7 +11,7 @@ const logKeep = 40
 // pay{P,To,Amount,Why} (To -1 is the bank; Amount is what actually moved)
 // buy build sell mortgage unmortgage {P,Sq,Amount} jail{P} jailtry{P} free{P}
 // bankrupt{P,To} (everything P owns goes to To, or back to the bank) turn{P}
-// card{P,Card} win{P} (-1 for a tie).
+// card{P,Card,Why=the card text} win{P} (-1 for a tie).
 //
 // Integers are never omitted: 0 is a real seat and a real square.
 type Event struct {

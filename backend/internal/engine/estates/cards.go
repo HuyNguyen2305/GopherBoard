@@ -3,7 +3,7 @@ package estates
 const deckSize = 16
 
 // card is one Fortune card. Kind says what it does; Amount and Sq are its numbers.
-// The browser keeps a copy of the texts (CARD_TEXT in estates.ts): keep the order in step.
+// The text travels in the card event, so the browser keeps no copy.
 type card struct {
 	Kind   string
 	Amount int
@@ -52,7 +52,7 @@ func (s *State) draw() {
 	n := s.Deck[s.Drawn%deckSize]
 	s.Drawn++
 	c := cards[n]
-	s.emit(Event{Kind: "card", P: p, Card: n})
+	s.emit(Event{Kind: "card", P: p, Card: n, Why: c.Text})
 	switch c.Kind {
 	case "collect":
 		s.Cash[p] += c.Amount
