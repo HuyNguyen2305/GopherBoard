@@ -10,7 +10,9 @@ import { Deed } from './Deed'
 import { DiceTray } from './DiceTray'
 import { FortuneCard } from './FortuneCard'
 import { Ledger } from './Ledger'
+import { MoneyFlow } from './MoneyFlow'
 import { Piece, PieceIcon } from './Pieces'
+import { Standings } from './Standings'
 import { useDirector } from './useDirector'
 import { RulesButton } from './Rules'
 
@@ -219,6 +221,7 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
           <h2>Ledger</h2>
           <Ledger lines={dir.ledger} seats={pos.seats} name={name} />
         </section>
+        <Standings pos={pos} name={name} />
         <button className="leave" onClick={onExit}>← Leave the table</button>
         <RulesButton game="estates" />
       </div>
@@ -300,6 +303,7 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
             })}
           </ul>
         )}
+        <MoneyFlow flow={pos.flow} seats={pos.seats} name={name} me={me} />
         <p className="yardnote">Click any property on the board, or a deed here, to read it. On your turn you can build and mortgage from its deed.</p>
       </aside>
     </div>

@@ -1,4 +1,4 @@
-import { BOARD, money, type EstateEvent, type EstatesPosition } from './estates.ts'
+import { BOARD, money, type EstateEvent, type EstatesPosition, type FlowRow } from './estates.ts'
 
 /** What the table shows right now. The director moves it forward one event at a time. */
 export interface Presented {
@@ -11,29 +11,35 @@ export interface Presented {
   out: boolean[]
   turn: number
   dice: [number, number]
+  flow: FlowRow[]
 }
 
 export const presentedOf = (p: EstatesPosition): Presented => ({
   pos: [...p.pos], cash: [...p.cash], owner: [...p.owner], houses: [...p.houses], mort: [...p.mort],
-  jail: [...p.jail], out: [...p.out], turn: p.turn, dice: [...p.dice],
+  jail: [...p.jail], out: [...p.out], turn: p.turn, dice: [...p.dice], flow: p.flow.map((f) => ({ in: [...f.in], out: [...f.out] })),
 })
 
 /** One event applied to what is shown. Pure; mirrors `replay` in the Go tests, which proves it matches the engine. */
 export function applyEvent(s: Presented, e: EstateEvent): Presented {
-  const n: Presented = { ...s, pos: [...s.pos], cash: [...s.cash], owner: [...s.owner], houses: [...s.houses], mort: [...s.mort], jail: [...s.jail], out: [...s.out] }
+  const n: Presented = { ...s, pos: [...s.pos], cash: [...s.cash], owner: [...s.owner], houses: [...s.houses], mort: [...s.mort], jail: [...s.jail], out: [...s.out], flow: s.flow.map((f) => ({ in: [...f.in], out: [...f.out] })) }
+  const book = (seat: number, side: 'in' | 'out', cat: number) => { n.flow[seat][side][cat] += e.amount } // mirrors backend stats.go track
   switch (e.kind) {
     case 'roll': n.dice = [...e.dice]; break
     case 'move': n.pos[e.p] = e.to; break
-    case 'collect': n.cash[e.p] += e.amount; break
-    case 'pay':
+    case 'collect': n.cash[e.p] += e.amount; book(e.p, 'in', e.why === 'passing Go' ? 0 : 2); break
+    case 'pay': {
       n.cash[e.p] -= e.amount
       if (e.to >= 0) n.cash[e.to] += e.amount
+      const cat = e.why.startsWith('rent') ? 1 : e.why.startsWith('Fortune') ? 2 : 4
+      book(e.p, 'out', cat)
+      if (e.to >= 0) book(e.to, 'in', cat)
       break
-    case 'buy': n.owner[e.sq] = e.p; n.cash[e.p] -= e.amount; break
-    case 'build': n.houses[e.sq]++; n.cash[e.p] -= e.amount; break
-    case 'sell': n.houses[e.sq]--; n.cash[e.p] += e.amount; break
-    case 'mortgage': n.mort[e.sq] = true; n.cash[e.p] += e.amount; break
-    case 'unmortgage': n.mort[e.sq] = false; n.cash[e.p] -= e.amount; break
+    }
+    case 'buy': n.owner[e.sq] = e.p; n.cash[e.p] -= e.amount; book(e.p, 'out', 5); break
+    case 'build': n.houses[e.sq]++; n.cash[e.p] -= e.amount; book(e.p, 'out', 6); break
+    case 'sell': n.houses[e.sq]--; n.cash[e.p] += e.amount; book(e.p, 'in', 3); break
+    case 'mortgage': n.mort[e.sq] = true; n.cash[e.p] += e.amount; book(e.p, 'in', 3); break
+    case 'unmortgage': n.mort[e.sq] = false; n.cash[e.p] -= e.amount; book(e.p, 'out', 6); break
     case 'jail': n.pos[e.p] = 10; n.jail[e.p] = 1; break
     case 'jailtry': n.jail[e.p]++; break
     case 'free': n.jail[e.p] = 0; break

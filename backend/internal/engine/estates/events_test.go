@@ -202,5 +202,5 @@ func TestWriteFixture(t *testing.T) {
 // view keeps what the director shows, so the fixture stays small.
 func view(s *State) map[string]any {
 	return map[string]any{"pos": s.Pos, "cash": s.Cash, "owner": s.Owner, "houses": s.Houses, "mort": s.Mort,
-		"jail": s.Jail, "out": s.Out, "turn": s.Turn, "dice": s.Dice}
+		"jail": s.Jail, "out": s.Out, "turn": s.Turn, "dice": s.Dice, "flow": s.Flow}
 }

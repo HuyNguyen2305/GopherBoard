@@ -7,6 +7,7 @@ import { applyEvent, beatMs, describeEvent, planUpdate, presentedOf, type Presen
 const start = (): Presented => ({
   pos: [0, 0], cash: [1500, 1500], owner: Array(40).fill(-1), houses: Array(40).fill(0), mort: Array(40).fill(false),
   jail: [0, 0], out: [false, false], turn: 0, dice: [0, 0],
+  flow: [0, 1].map(() => ({ in: Array(7).fill(0), out: Array(7).fill(0) })),
 })
 const ev = (e: Partial<EstateEvent>): EstateEvent => ({ seq: 1, kind: 'turn', p: 0, to: 0, sq: 0, amount: 0, card: 0, why: '', dice: [0, 0], ...e })
 const who = (i: number) => ['Red', 'Blue'][i]

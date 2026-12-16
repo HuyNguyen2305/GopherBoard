@@ -779,3 +779,55 @@ button.sq:active { transform: scale(0.98); }
 .fcard-face em { font: italic 400 1.5cqw/1 var(--body); color: var(--ink-soft); }
 @container (max-width: 560px) { .fcard { width: 44cqw; } .fcard-face p { font-size: 3.4cqw; } .fcard-face small, .fcard-face em { font-size: 2.2cqw; } .fcard-back span { font-size: 18cqw; } }
 @media (prefers-reduced-motion: reduce) { .deed, .stamp, .fcard, .fcard-stage { animation: none; } .deed { transform: none; } .fcard-stage { animation: none; } }
+
+/* ---- standings: who is ahead, and net worth round by round ---- */
+.st-rows { list-style: none; margin: 0; padding: 0 0.8rem 0 3.3rem; display: grid; gap: 0.35rem; }
+.st-rows li { display: grid; grid-template-columns: 1.7rem 1fr auto; grid-template-areas: 'ic nm vl' '. br br'; column-gap: 0.5rem; row-gap: 0.15rem; align-items: center; line-height: 1.2; }
+.st-rows li.out { opacity: 0.55; }
+.st-rows .swatch { grid-area: ic; width: 1.7rem; height: 1.7rem; }
+.st-name { grid-area: nm; font-size: 0.9rem; }
+.st-lead { color: var(--lid); font-size: 0.74rem; font-weight: 600; }
+.st-val { grid-area: vl; font: 600 0.9rem/1 var(--body); font-variant-numeric: tabular-nums; }
+.st-bar { grid-area: br; display: flex; gap: 2px; height: 0.55rem; border-radius: 3px; background: rgba(122, 90, 48, 0.14); overflow: hidden; }
+.st-bar i, .st-key i { display: block; height: 100%; transition: width 600ms var(--ease-out); }
+.st-bar i:last-child { border-radius: 0 4px 4px 0; }
+.st-bar .cash { background: var(--seat); }
+.st-bar .assets { background: color-mix(in srgb, var(--seat) 38%, #f7efdc) repeating-linear-gradient(135deg, transparent 0 3px, rgba(255, 255, 255, 0.45) 3px 5px); }
+.st-key { margin: 0.5rem 0.8rem 0 3.3rem; font-size: 0.72rem; color: var(--ink-soft); display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+.st-key i { display: inline-block; width: 0.75rem; height: 0.5rem; border-radius: 2px; }
+.st-key .cash { background: #5a4128; margin-left: 0.3rem; }
+.st-key .assets { background: #c9b48e repeating-linear-gradient(135deg, transparent 0 3px, rgba(255, 255, 255, 0.5) 3px 5px); margin-left: 0.5rem; }
+.st-wait { margin: 0.6rem 0.8rem 0 3.3rem; font-size: 0.82rem; font-style: italic; color: var(--ink-soft); }
+.st-chart { position: relative; margin: 0.5rem 0.4rem 0 3.1rem; }
+.st-chart svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+.st-grid { stroke: rgba(122, 90, 48, 0.24); stroke-width: 1; }
+.st-tick { font: 10px var(--body); fill: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.st-end { font: 600 10px var(--body); fill: var(--ink); }
+.st-line { fill: none; stroke: var(--seat); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.st-dot { fill: var(--seat); stroke: var(--paper); stroke-width: 2; }
+.st-cross { stroke: rgba(58, 42, 28, 0.5); stroke-dasharray: 3 3; }
+.st-tip { position: absolute; top: -0.2rem; transform: translateX(-50%); display: grid; gap: 0.1rem; padding: 0.3rem 0.55rem; border-radius: 4px; background: #3a2a1c; color: #f7efdc; font-size: 0.74rem; line-height: 1.25; white-space: nowrap; pointer-events: none; z-index: 2; font-variant-numeric: tabular-nums; }
+.st-tip b { font-weight: 600; color: var(--gilt); }
+
+/* ---- money flow: where a player's money comes from and goes ---- */
+.moneyflow { margin-top: 1.2rem; padding-top: 0.9rem; border-top: 1px solid rgba(217, 176, 98, 0.3); }
+.moneyflow h3 { margin: 0.8rem 0 0.25rem; font: 600 0.68rem/1 var(--body); letter-spacing: 0.2em; text-transform: uppercase; color: var(--gilt); }
+.mf-pick { display: flex; gap: 0.4rem; margin: 0.5rem 0 0.2rem; }
+.mf-pick button { width: 2.75rem; height: 2.75rem; padding: 0; display: grid; place-items: center; border: 1px solid rgba(217, 176, 98, 0.35); border-radius: 6px; background: rgba(255, 255, 255, 0.05); cursor: pointer; transition: background-color 140ms var(--ease-out), transform 120ms var(--ease-out); }
+.mf-pick button:active { transform: scale(0.96); }
+.mf-pick button.on { background: rgba(217, 176, 98, 0.24); border-color: var(--gilt); }
+@media (hover: hover) and (pointer: fine) { .mf-pick button:hover { background: rgba(217, 176, 98, 0.15); } }
+.mf-pick .swatch { width: 1.8rem; height: 1.8rem; }
+.mf-net { font-size: 0.92rem; line-height: 1.35; }
+.mf-net span { display: block; font-size: 0.78rem; color: var(--cream-dim); }
+.mf-net .up, .mf-col.in .mf-val { color: #9fd6a8; }
+.mf-net .down, .mf-col.out .mf-val { color: #f2aa9b; }
+.mf-col { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.mf-col li { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'l v' 'b b'; row-gap: 0.15rem; font-size: 0.82rem; line-height: 1.2; }
+.mf-col li.zero { opacity: 0.5; }
+.mf-label { grid-area: l; } .mf-val { grid-area: v; font-variant-numeric: tabular-nums; font-weight: 600; }
+.mf-bar { grid-area: b; height: 0.4rem; border-radius: 2px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.mf-bar i { display: block; height: 100%; border-radius: 0 3px 3px 0; transition: width 600ms var(--ease-out); }
+.mf-col.in .mf-bar i { background: #8fd6a0; } .mf-col.out .mf-bar i { background: #f2aa9b; }
+@media (prefers-reduced-motion: reduce) { .st-bar i, .mf-bar i, .mf-pick button { transition: none; } }
+.plog.ledger { max-height: 28vh; }

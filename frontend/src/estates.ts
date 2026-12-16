@@ -87,6 +87,26 @@ export interface EstatesPosition {
   seq: number // seq of the newest event
   drawn: number // Fortune cards drawn so far
   deck: number[] | null // always null here: the server hides the order
+  flow: FlowRow[] // per seat: money in and out by category
+  worth: number[][] // per round, per seat: net worth at the start of the round
+}
+
+/** Money in and out of one seat, indexed like FLOW_CATS (backend stats.go keeps the same order). */
+export interface FlowRow { in: number[]; out: number[] }
+export const FLOW_CATS = ['salary', 'rent', 'cards', 'sales', 'tax', 'property', 'buildings'] as const
+export const FLOW_LABEL: Record<(typeof FLOW_CATS)[number], string> = {
+  salary: 'Go salary', rent: 'Rent', cards: 'Fortune cards', sales: 'Houses sold, loans', tax: 'Taxes and fines', property: 'Properties bought', buildings: 'Houses, loans lifted',
+}
+
+/** What a seat is worth: cash, properties at price (half if mortgaged) and houses at cost. Same sum as the server's netWorth. */
+export function worthOf(p: Pick<EstatesPosition, 'cash' | 'owner' | 'houses' | 'mort'>, seat: number): number {
+  let w = p.cash[seat]
+  p.owner.forEach((o, sq) => {
+    if (o !== seat) return
+    w += p.mort[sq] ? Math.floor(BOARD[sq].price! / 2) : BOARD[sq].price!
+    w += p.houses[sq] * (BOARD[sq].house ?? 0)
+  })
+  return w
 }
 
 /** One thing that happened. Mirrors backend events.go: integers are always present (0 is a real seat and square). */
@@ -106,6 +126,8 @@ export function parsePosition(pos: string): EstatesPosition {
   const p = JSON.parse(pos) as EstatesPosition
   p.log ??= [] // a game stored before the event log
   p.seq ??= 0
+  p.flow ??= p.seats.map(() => ({ in: FLOW_CATS.map(() => 0), out: FLOW_CATS.map(() => 0) })) // a game stored before the books
+  p.worth ??= []
   return p
 }
 

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { anchor, BOARD, cellOf, centre, liftCost, rentNow, type EstatesPosition } from './estates.ts'
+import { anchor, BOARD, cellOf, centre, liftCost, rentNow, worthOf, type EstatesPosition } from './estates.ts'
 
 const base = (): EstatesPosition => ({
   seats: ['red', 'blue'], turn: 0, phase: 'roll', round: 1, cash: [1500, 1500], pos: [0, 0], jail: [0, 0], out: [false, false],
-  owner: Array(40).fill(-1), houses: Array(40).fill(0), mort: Array(40).fill(false), doubles: 0, dice: [0, 0], log: [], seq: 0, drawn: 0, deck: null,
+  owner: Array(40).fill(-1), houses: Array(40).fill(0), mort: Array(40).fill(false), doubles: 0, dice: [0, 0], log: [], seq: 0, drawn: 0, deck: null, flow: [], worth: [],
 })
 
 test('the squares run round the board edge: every neighbour is one cell away, corners are where they should be', () => {
@@ -55,4 +55,11 @@ test('lifting a mortgage costs the loan plus a tenth, rounded up, as on the serv
   assert.equal(liftCost(1), 33)
   assert.equal(liftCost(5), 110) // a station: 100 plus 10
   assert.equal(liftCost(12), 83) // a utility: 75 plus 7.5, rounded up
+})
+
+test('net worth counts cash, properties (half when mortgaged) and houses at cost, as the server does', () => {
+  const p = base()
+  p.owner[1] = 0; p.owner[3] = 0; p.houses[1] = 2; p.mort[3] = true
+  assert.equal(worthOf(p, 0), 1500 + 60 + 2 * 50 + 30)
+  assert.equal(worthOf(p, 1), 1500)
 })
