@@ -53,7 +53,7 @@ const rules: Record<GameType, { title: string; how: string[]; rules: string[] }>
       'Stations pay more for each one their owner has, and utilities pay a multiple of the dice. Income Tax and Luxury Tax pay the bank.',
       'In jail you may pay $50, use a Get Out of Jail Free card, roll for doubles, or roll a failed third time and pay then.',
       'A Fortune square draws the top card of a deck of 16: money from or to the bank or the other players, a move (to Go, to a street, back three squares, or to jail), repairs on your houses, or a Get Out of Jail Free card you keep until you use it.',
-      'In an auction every player still in bids in turn, starting after the one who landed. A bid is a multiple of $10 that beats the last one and is no more than your cash; you can fold at any time. The last bidder left pays their bid and takes the property; if everyone folds, nobody gets it.',,
+      'In an auction every player still in bids in turn, starting after the one who landed. A bid is a multiple of $10 that beats the last one and is no more than your cash; you can fold at any time. The last bidder left pays their bid and takes the property; if everyone folds, nobody gets it.',
       'A mortgage pays you half the price and stops the rent; lifting it costs the loan plus a tenth. You cannot mortgage a colour while any of its streets has houses.',
       'When you owe more than you hold, buildings are sold back and properties mortgaged for you. If that is still not enough, you are bankrupt and everything goes to whoever you owed.',
       'The last player standing wins. After 100 rounds the player with the most wealth (cash, properties and buildings) wins.',
