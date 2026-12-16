@@ -92,6 +92,9 @@ func (s *State) legal() []string {
 		if s.Jail[p] > 0 && s.Cash[p] >= jailFine {
 			m = append(m, "jail-pay")
 		}
+		if s.Jail[p] > 0 && s.JailCards[p] > 0 {
+			m = append(m, "jail-card")
+		}
 	case phaseAfter:
 		m = append(m, "end")
 	}
@@ -175,7 +178,7 @@ func (s *State) pay(p, to, amount int, why string) bool {
 			s.Owner[sq], s.Mort[sq] = -1, false
 		}
 	}
-	s.Out[p] = true
+	s.Out[p], s.JailCards[p] = true, 0 // a held Get Out of Jail Free card goes back into the deck
 	s.emit(Event{Kind: "bankrupt", P: p, To: to})
 	return true
 }
@@ -314,6 +317,10 @@ func (s *State) apply(move string) error {
 	switch verb {
 	case "roll":
 		s.roll()
+	case "jail-card":
+		s.JailCards[p]--
+		s.Jail[p] = 0
+		s.emit(Event{Kind: "free", P: p, Why: "card"})
 	case "jail-pay":
 		s.pay(p, -1, jailFine, "jail fine")
 		s.Jail[p] = 0

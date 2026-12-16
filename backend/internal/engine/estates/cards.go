@@ -1,5 +1,7 @@
 package estates
 
+import "slices"
+
 const deckSize = 16
 
 // card is one Fortune card. Kind says what it does; Amount and Sq are its numbers.
@@ -19,7 +21,7 @@ var cards = [deckSize]card{
 	{"fine", 30, 0, "Parking at the gophers' gala. Pay $30."},
 	{"fine", 50, 0, "Speeding on Range Road. Pay $50."},
 	{"fine", 100, 0, "A flooded cellar. Pay the plumber $100."},
-	{"fine", 20, 0, "Overdue library book. Pay $20."},
+	{"jailfree", 0, 0, "Get Out of Jail Free. Keep this card until you need it."},
 	{"goto", 0, 0, "Advance to Go. Collect $200."},
 	{"goto", 0, 11, "Take a stroll to Gopher Gardens."},
 	{"goto", 0, 5, "Catch the express to Channel Station."},
@@ -51,9 +53,16 @@ func (s *State) draw() {
 	p := s.Turn
 	n := s.Deck[s.Drawn%deckSize]
 	s.Drawn++
+	for cards[n].Kind == "jailfree" && slices.ContainsFunc(s.JailCards, func(k int) bool { return k > 0 }) {
+		n = s.Deck[s.Drawn%deckSize] // someone already holds it: it is out of the deck until used
+		s.Drawn++
+	}
 	c := cards[n]
 	s.emit(Event{Kind: "card", P: p, Card: n, Why: c.Text})
 	switch c.Kind {
+	case "jailfree":
+		s.JailCards[p]++
+		s.emit(Event{Kind: "keepcard", P: p})
 	case "collect":
 		s.Cash[p] += c.Amount
 		s.emit(Event{Kind: "collect", P: p, Amount: c.Amount, Why: "Fortune"})

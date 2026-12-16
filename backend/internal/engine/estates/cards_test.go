@@ -10,6 +10,7 @@ import (
 const (
 	cBankError = 0
 	cFine50    = 5
+	cJailFree  = 7
 	cToGo      = 8
 	cToGardens = 9
 	cToStation = 10
@@ -179,5 +180,76 @@ func TestOldPositionGetsADeck(t *testing.T) {
 	s2, _ := parse(string(b))
 	if !slices.Equal(s.Deck, s2.Deck) {
 		t.Fatal("the same stored position must give the same deck")
+	}
+}
+
+func inJail(s *State, p int) {
+	s.Pos[p], s.Jail[p], s.Turn, s.Phase = jailSquare, 1, p, phaseRoll
+}
+
+func TestJailFreeCardIsKeptAndUsed(t *testing.T) {
+	s := game(2)
+	draws(t, s, cJailFree)
+	if s.JailCards[0] != 1 || s.Cash[0] != startCash {
+		t.Fatalf("kept %d, cash %d", s.JailCards[0], s.Cash[0])
+	}
+	inJail(s, 0)
+	if !slices.Contains(s.legal(), "jail-card") {
+		t.Fatalf("the card should be playable in jail: %v", s.legal())
+	}
+	do(t, s, "jail-card")
+	last := s.Log[len(s.Log)-1]
+	if s.Jail[0] != 0 || s.JailCards[0] != 0 || s.Cash[0] != startCash || last.Kind != "free" || last.Why != "card" {
+		t.Fatalf("jail %d, cards %d, cash %d, %+v", s.Jail[0], s.JailCards[0], s.Cash[0], last)
+	}
+	if !slices.Contains(s.legal(), "roll") {
+		t.Fatalf("freed players roll: %v", s.legal())
+	}
+}
+
+func TestJailFreeCardOnlyInJailAndOnlyIfHeld(t *testing.T) {
+	s := game(2)
+	inJail(s, 0)
+	if slices.Contains(s.legal(), "jail-card") {
+		t.Fatal("no card held")
+	}
+	s.JailCards[0], s.Jail[0] = 1, 0
+	if slices.Contains(s.legal(), "jail-card") {
+		t.Fatal("not in jail")
+	}
+}
+
+func TestHeldJailFreeCardIsSkipped(t *testing.T) {
+	s := game(2)
+	s.JailCards[1] = 1
+	s.Deck[0], s.Deck[1] = cJailFree, cBankError
+	rig(t, s, 3, 4)
+	do(t, s, "roll")
+	if s.Drawn != 2 || s.JailCards[0] != 0 || s.Cash[0] != startCash+50 {
+		t.Fatalf("drawn %d, cards %v, cash %d", s.Drawn, s.JailCards, s.Cash[0])
+	}
+}
+
+func TestUsedJailFreeCardCanBeDrawnAgain(t *testing.T) {
+	s := game(2)
+	draws(t, s, cJailFree)
+	inJail(s, 0)
+	do(t, s, "jail-card")
+	s.Pos[1], s.Turn, s.Phase, s.Jail[1] = 0, 1, phaseRoll, 0
+	draws2 := s.Drawn
+	s.Deck[draws2%deckSize] = cJailFree
+	rig(t, s, 3, 4)
+	do(t, s, "roll")
+	if s.JailCards[1] != 1 {
+		t.Fatalf("the card should be back in the cycle: %v", s.JailCards)
+	}
+}
+
+func TestBankruptReturnsTheJailFreeCard(t *testing.T) {
+	s := game(3)
+	s.Cash[0], s.JailCards[0] = 10, 1
+	draws(t, s, cDinner)
+	if !s.Out[0] || s.JailCards[0] != 0 {
+		t.Fatalf("out %v cards %v", s.Out, s.JailCards)
 	}
 }

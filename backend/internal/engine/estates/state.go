@@ -26,26 +26,27 @@ const (
 // stored and sent to the browser as is. The dice are rolled from Rng, which every
 // roll advances, so the same moves from the same position give the same game.
 type State struct {
-	Seats   []engine.Color `json:"seats"` // in turn order
-	Turn    int            `json:"turn"`
-	Phase   string         `json:"phase"`
-	Round   int            `json:"round"` // starts at 1
-	Cash    []int          `json:"cash"`
-	Pos     []int          `json:"pos"`
-	Jail    []int          `json:"jail"`   // 0 free; 1 to 3 is the try number the next roll will be
-	Out     []bool         `json:"out"`    // bankrupt
-	Owner   []int          `json:"owner"`  // per square: a seat index, or -1 for the bank
-	Houses  []int          `json:"houses"` // per square: 0 to 4 houses, 5 is a hotel
-	Mort    []bool         `json:"mort"`
-	Doubles int            `json:"doubles"` // doubles rolled in a row this turn
-	Dice    [2]int         `json:"dice"`    // the last roll
-	Rng     uint64         `json:"rng"`
-	Log     []Event        `json:"log"`   // the last logKeep events, oldest first
-	Seq     int            `json:"seq"`   // Seq of the newest event
-	Deck    []int          `json:"deck"`  // Fortune cards in draw order; hidden from the browser
-	Drawn   int            `json:"drawn"` // cards drawn so far; the deck is read round and round
-	Flow    []Flow         `json:"flow"`  // per seat: money in and out by category (stats.go)
-	Worth   [][]int        `json:"worth"` // net worth of every seat at the start of each round
+	Seats     []engine.Color `json:"seats"` // in turn order
+	Turn      int            `json:"turn"`
+	Phase     string         `json:"phase"`
+	Round     int            `json:"round"` // starts at 1
+	Cash      []int          `json:"cash"`
+	Pos       []int          `json:"pos"`
+	Jail      []int          `json:"jail"`   // 0 free; 1 to 3 is the try number the next roll will be
+	Out       []bool         `json:"out"`    // bankrupt
+	Owner     []int          `json:"owner"`  // per square: a seat index, or -1 for the bank
+	Houses    []int          `json:"houses"` // per square: 0 to 4 houses, 5 is a hotel
+	Mort      []bool         `json:"mort"`
+	Doubles   int            `json:"doubles"` // doubles rolled in a row this turn
+	Dice      [2]int         `json:"dice"`    // the last roll
+	Rng       uint64         `json:"rng"`
+	Log       []Event        `json:"log"`       // the last logKeep events, oldest first
+	Seq       int            `json:"seq"`       // Seq of the newest event
+	Deck      []int          `json:"deck"`      // Fortune cards in draw order; hidden from the browser
+	Drawn     int            `json:"drawn"`     // cards drawn so far; the deck is read round and round
+	Flow      []Flow         `json:"flow"`      // per seat: money in and out by category (stats.go)
+	Worth     [][]int        `json:"worth"`     // net worth of every seat at the start of each round
+	JailCards []int          `json:"jailcards"` // per seat: Get Out of Jail Free cards held (there is one in the deck)
 }
 
 func newState(seats []engine.Color, first int, seed uint64) *State {
@@ -59,7 +60,7 @@ func newState(seats []engine.Color, first int, seed uint64) *State {
 	for i := range s.Cash {
 		s.Cash[i] = startCash
 	}
-	s.Flow = make([]Flow, n)
+	s.Flow, s.JailCards = make([]Flow, n), make([]int, n)
 	for i := range s.Owner {
 		s.Owner[i] = -1
 	}
@@ -94,6 +95,9 @@ func parse(pos string) (*State, error) {
 	}
 	if len(s.Flow) != n { // before the books: start them now (the old money is not reconstructed)
 		s.Flow = make([]Flow, n)
+	}
+	if len(s.JailCards) != n {
+		s.JailCards = make([]int, n)
 	}
 	if len(s.Worth) == 0 {
 		s.recordWorth()

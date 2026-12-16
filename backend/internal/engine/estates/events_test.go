@@ -19,6 +19,7 @@ func replay(prev State, evs []Event) State {
 	s.Jail, s.Out = append([]int(nil), prev.Jail...), append([]bool(nil), prev.Out...)
 	s.Owner, s.Houses = append([]int(nil), prev.Owner...), append([]int(nil), prev.Houses...)
 	s.Mort = append([]bool(nil), prev.Mort...)
+	s.JailCards = append([]int(nil), prev.JailCards...)
 	for _, e := range evs {
 		switch e.Kind {
 		case "roll":
@@ -52,8 +53,14 @@ func replay(prev State, evs []Event) State {
 			s.Jail[e.P]++
 		case "free":
 			s.Jail[e.P] = 0
+			if e.Why == "card" {
+				s.JailCards[e.P]--
+			}
+		case "keepcard":
+			s.JailCards[e.P]++
 		case "bankrupt":
 			s.Out[e.P] = true
+			s.JailCards[e.P] = 0
 			for sq, o := range s.Owner {
 				if o != e.P {
 					continue
@@ -109,7 +116,7 @@ func TestEventsReplayToTheSameState(t *testing.T) {
 			if !reflect.DeepEqual(got.Pos, next.Pos) || !reflect.DeepEqual(got.Cash, next.Cash) ||
 				!reflect.DeepEqual(got.Owner, next.Owner) || !reflect.DeepEqual(got.Houses, next.Houses) ||
 				!reflect.DeepEqual(got.Mort, next.Mort) || !reflect.DeepEqual(got.Jail, next.Jail) ||
-				!reflect.DeepEqual(got.Out, next.Out) || got.Turn != next.Turn || got.Dice != next.Dice {
+				!reflect.DeepEqual(got.Out, next.Out) || !reflect.DeepEqual(got.JailCards, next.JailCards) || got.Turn != next.Turn || got.Dice != next.Dice {
 				t.Fatalf("game %d move %s: replay differs\nevents %+v\nreplay %+v\nserver %+v", g, res.Move, evs, got, *next)
 			}
 		}
@@ -202,5 +209,5 @@ func TestWriteFixture(t *testing.T) {
 // view keeps what the director shows, so the fixture stays small.
 func view(s *State) map[string]any {
 	return map[string]any{"pos": s.Pos, "cash": s.Cash, "owner": s.Owner, "houses": s.Houses, "mort": s.Mort,
-		"jail": s.Jail, "out": s.Out, "turn": s.Turn, "dice": s.Dice, "flow": s.Flow}
+		"jail": s.Jail, "out": s.Out, "turn": s.Turn, "dice": s.Dice, "flow": s.Flow, "jailcards": s.JailCards}
 }

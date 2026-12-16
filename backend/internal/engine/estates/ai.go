@@ -67,6 +67,9 @@ func (s *State) choose(moves []string) string {
 		return best
 	}
 	if s.Phase == phaseRoll {
+		if slices.Contains(moves, "jail-card") {
+			return "jail-card" // free, so always better than paying the fine
+		}
 		if slices.Contains(moves, "jail-pay") && cash >= 500 && s.Round <= earlyGameEnds {
 			return "jail-pay"
 		}
