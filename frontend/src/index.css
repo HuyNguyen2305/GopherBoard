@@ -365,8 +365,7 @@ legend { padding: 0; margin-bottom: 0.9rem; color: var(--gilt); }
 .chairs .side-name { color: var(--gilt); font-style: italic; }
 
 /* ---- account button, sign-in and friends windows, invite picker ---- */
-.acct { display: inline-flex; align-items: center; gap: 0.5rem; margin-left: 1.5rem; font: italic 400 1.05rem var(--head); color: var(--gilt); background: none; border: 1px solid transparent; border-radius: 999px; background: rgba(217, 176, 98, 0.1); min-height: 40px; padding: 0 1rem 0 0.35rem; cursor: pointer; transition: background-color 160ms, transform 160ms var(--ease-out); }
-.acct .token { width: 28px; height: 28px; margin: 0; font-size: 1rem; }
+.acct { display: inline-flex; align-items: center; gap: 0.5rem; margin-left: 1.5rem; font: italic 400 1.05rem var(--head); color: var(--gilt); background: none; border: 1px solid var(--gilt-dim); border-radius: 3px; min-height: 40px; padding: 0 0.9rem; cursor: pointer; transition: background-color 160ms, transform 160ms var(--ease-out); }
 @media (min-width: 1400px) { .acct .badge { display: none; } } /* the rail carries the count there */
 .acct:active { transform: scale(0.97); }
 @media (hover: hover) and (pointer: fine) { .acct:hover { background: rgba(217, 176, 98, 0.12); } }

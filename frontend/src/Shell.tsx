@@ -14,7 +14,6 @@ function Account() {
   const waiting = waitingCount(me)
   return (
     <button className="acct" onClick={openFriends} aria-label={`${me.username}, friends and invitations${waiting ? `, ${waiting} waiting` : ''}`}>
-      <span className="token" aria-hidden="true">{me.username[0]}</span>
       <span>{me.username}</span>
       {waiting > 0 && <span className="badge" aria-hidden="true">{waiting}</span>}
     </button>
