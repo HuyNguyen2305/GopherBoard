@@ -9,6 +9,7 @@ export function MeProvider({ children }: { children: ReactNode }) {
   const [go, setGo] = useState<string | null>(null)
   const [reopened, setReopened] = useState(0)
   const [noMatch, setNoMatch] = useState(0)
+  const [railOpen, setRailOpen] = useState(false)
   const auth = useRef<HTMLDialogElement>(null)
   const friends = useRef<HTMLDialogElement>(null)
 
@@ -42,11 +43,11 @@ export function MeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<MeContext>(
     () => ({
-      me, ready, go, setGo, clearGo: () => setGo(null), reopened, noMatch,
+      me, ready, refresh, railOpen, setRailOpen, go, setGo, clearGo: () => setGo(null), reopened, noMatch,
       askSignIn: () => auth.current?.showModal(),
       openFriends: () => friends.current?.showModal(),
     }),
-    [me, ready, go, reopened, noMatch],
+    [me, ready, refresh, railOpen, go, reopened, noMatch],
   )
   return (
     <Ctx.Provider value={value}>
