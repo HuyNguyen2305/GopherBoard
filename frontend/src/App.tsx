@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, social, type GameType, type Seat } from './api'
-import { useMe } from './Me'
+import { useMe } from './meContext'
 import { HorseIcon } from './ParcheesiGame'
 import { SEATS } from './parcheesi'
 import { GameView } from './GameView'
@@ -46,6 +46,7 @@ export default function App() {
   // A match was found, or an invitation accepted: sit down at that game.
   useEffect(() => {
     if (go) {
+      // oxlint-disable-next-line react/set-state-in-effect -- a server event (a match was found) arrives through context
       setSearching(false)
       open(go)
       clearGo()
@@ -60,6 +61,7 @@ export default function App() {
   // The server could not set the match up: leave the searching screen and say so.
   useEffect(() => {
     if (noMatch && searching) {
+      // oxlint-disable-next-line react/set-state-in-effect -- a server event (no match could be set up) arrives through context
       setSearching(false)
       setError('The match could not be set up. Please try again.')
     }

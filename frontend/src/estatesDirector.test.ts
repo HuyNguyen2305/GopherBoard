@@ -9,7 +9,7 @@ const start = (): Presented => ({
   jail: [0, 0], out: [false, false], turn: 0, dice: [0, 0],
   flow: [0, 1].map(() => ({ in: Array(7).fill(0), out: Array(7).fill(0) })), jailcards: [0, 0], auction: null,
 })
-const ev = (e: Partial<EstateEvent>): EstateEvent => ({ seq: 1, kind: 'turn', p: 0, to: 0, sq: 0, amount: 0, card: 0, why: '', dice: [0, 0], ...e })
+const ev = (e: Partial<EstateEvent>): EstateEvent => ({ seq: 1, kind: 'turn', p: 0, to: 0, sq: 0, amount: 0, why: '', dice: [0, 0], ...e })
 const who = (i: number) => ['Red', 'Blue'][i]
 
 test('money moves to a player or to the bank', () => {
@@ -80,7 +80,7 @@ test('events are told in words for the ledger', () => {
   assert.equal(describeEvent(ev({ kind: 'pay', p: 0, to: 1, amount: 4, why: 'rent, Slice Street' }), who), 'Red paid Blue $4 (rent, Slice Street)')
   assert.equal(describeEvent(ev({ kind: 'pay', p: 1, to: -1, amount: 200, why: 'Income Tax' }), who), 'Blue paid the bank $200 (Income Tax)')
   assert.equal(describeEvent(ev({ kind: 'roll', p: 0, dice: [3, 3] }), who), 'Red rolled 3 and 3 — doubles')
-  assert.equal(describeEvent(ev({ kind: 'card', p: 1, card: 8, why: 'Advance to Go. Collect $200.' }), who), 'Blue drew: Advance to Go. Collect $200.')
+  assert.equal(describeEvent(ev({ kind: 'card', p: 1, why: 'Advance to Go. Collect $200.' }), who), 'Blue drew: Advance to Go. Collect $200.')
   assert.equal(describeEvent(ev({ kind: 'bankrupt', p: 0, to: 1 }), who), 'Red is bankrupt; everything goes to Blue')
   assert.equal(describeEvent(ev({ kind: 'win', p: -1 }), who), 'The game ended in a tie')
   assert.equal(describeEvent(ev({ kind: 'turn', p: 1 }), who), null)

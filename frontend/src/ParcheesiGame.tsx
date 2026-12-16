@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Seat as Color, Game } from './api'
+import { Die } from './Dice'
 import { RulesButton } from './Rules'
 import {
   BOARD, NEST, PAWN, SEATS, entryAbs, homeCount, isSafe, nestOrigin, parsePosition, pawnPoint, ringPoint, splitMove,
 } from './parcheesi'
 
 const TINT: Record<string, string> = { red: '#eab5a8', blue: '#aec6e6', yellow: '#f0d98f', green: '#a9d3b4' }
-const PIPS: Record<number, number[]> = {
-  0: [], 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8],
-}
 
 // A horse's head in profile, drawn on a 100 x 100 sheet, facing right, standing on y = 92.
 const HEAD =
@@ -42,13 +40,6 @@ export function HorseIcon({ colour, size = 28 }: { colour: string; size?: number
   )
 }
 
-export function Die({ n, spent, rolling }: { n: number; spent?: boolean; rolling?: boolean }) {
-  return (
-    <span className={`die${spent ? ' spent' : ''}${rolling ? ' rolling' : ''}`} role="img" aria-label={n ? `${n}${spent ? ', played' : ''}` : 'not rolled yet'}>
-      {Array.from({ length: 9 }, (_, i) => <i key={i} className={PIPS[n].includes(i) ? 'on' : ''} />)}
-    </span>
-  )
-}
 
 /** Tumbles the dice for a moment (random faces), then settles on the real ones. */
 function useTumble(count: number) {

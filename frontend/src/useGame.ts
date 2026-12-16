@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useMe } from './Me'
+import { useMe } from './meContext'
 import { api, getSeat, watchGame, type CandidateUpdate, type Game, type MySeat } from './api'
 
 /** Keeps a game in sync with the server over WebSocket. */

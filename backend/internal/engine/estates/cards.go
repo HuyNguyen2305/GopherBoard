@@ -58,7 +58,7 @@ func (s *State) draw() {
 		s.Drawn++
 	}
 	c := cards[n]
-	s.emit(Event{Kind: "card", P: p, Card: n, Why: c.Text})
+	s.emit(Event{Kind: "card", P: p, Why: c.Text})
 	switch c.Kind {
 	case "jailfree":
 		s.JailCards[p]++

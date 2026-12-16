@@ -61,7 +61,7 @@ func TestFortuneSquareDrawsAndRecordsTheCard(t *testing.T) {
 		t.Fatalf("drawn %d, card events %d, cash %d", s.Drawn, cardEvents(s), s.Cash[0])
 	}
 	for _, e := range s.Log {
-		if e.Kind == "card" && (e.P != 0 || e.Card != cBankError || e.Why != cards[cBankError].Text) {
+		if e.Kind == "card" && (e.P != 0 || e.Why != cards[cBankError].Text) {
 			t.Fatalf("card event %+v", e)
 		}
 	}
@@ -251,5 +251,19 @@ func TestBankruptReturnsTheJailFreeCard(t *testing.T) {
 	draws(t, s, cDinner)
 	if !s.Out[0] || s.JailCards[0] != 0 {
 		t.Fatalf("out %v cards %v", s.Out, s.JailCards)
+	}
+}
+
+func TestThirdFailedRollSpendsTheCardBeforePayingTheFine(t *testing.T) {
+	for _, held := range []int{1, 0} {
+		s := game(2)
+		inJail(s, 0)
+		s.Jail[0], s.JailCards[0] = maxJail, held
+		rig(t, s, 1, 2)
+		do(t, s, "roll")
+		wantCash := startCash - jailFine*(1-held)
+		if s.Jail[0] != 0 || s.JailCards[0] != 0 || s.Cash[0] != wantCash || s.Pos[0] != jailSquare+3 {
+			t.Fatalf("held %d: jail %d cards %d cash %d pos %d", held, s.Jail[0], s.JailCards[0], s.Cash[0], s.Pos[0])
+		}
 	}
 }

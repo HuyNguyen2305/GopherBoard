@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { SEAT_HUE } from './dominoes'
-import { money, worthOf, type EstatesPosition } from './estates'
+import { chartRange, money, spreadLabels, worthOf, type EstatesPosition } from './estates'
 import { PieceIcon } from './Pieces'
 
 const W = 250, H = 150, L = 36, R = 58, T = 8, B = 20
@@ -10,17 +10,14 @@ export function Standings({ pos, name }: { pos: EstatesPosition; name: (seat: nu
   const [hover, setHover] = useState<number | null>(null)
   const worth = pos.seats.map((_, i) => (pos.out[i] ? 0 : worthOf(pos, i)))
   const top = Math.max(...worth, 1)
-  const lead = worth.indexOf(Math.max(...worth))
+  const best = Math.max(...worth)
+  const lead = worth.filter((w) => w === best).length === 1 ? worth.indexOf(best) : -1 // nobody is ahead in a tie
   const rows = pos.worth
-  // The axis fits the data (net worths start near $1,500, so a zero baseline would squash every line).
-  const lo = Math.max(0, Math.floor((Math.min(...rows.flat(), 1500) - 100) / 250) * 250)
-  const hi = Math.max(lo + 500, Math.ceil((Math.max(...rows.flat(), 1500) + 100) / 250) * 250)
+  const { lo, hi } = chartRange(rows.flat())
   const x = (r: number) => L + (rows.length < 2 ? 0 : (r / (rows.length - 1)) * (W - L - R))
   const y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B)
   // Names at the ends of the lines, pushed apart so two close ends stay readable.
-  const ends = pos.seats.map((_, i) => ({ i, y: y(rows.at(-1)?.[i] ?? 0) })).sort((a, b) => a.y - b.y)
-  ends.forEach((e, k) => { if (k > 0 && e.y - ends[k - 1].y < 11) e.y = ends[k - 1].y + 11 })
-  const labelY = Object.fromEntries(ends.map((e) => [e.i, e.y]))
+  const labelY = spreadLabels(pos.seats.map((_, i) => y(rows.at(-1)?.[i] ?? 0)), 11)
   const near = (clientX: number, el: SVGSVGElement) => {
     const px = ((clientX - el.getBoundingClientRect().left) / el.clientWidth) * W
     return Math.max(0, Math.min(rows.length - 1, Math.round(((px - L) / (W - L - R)) * (rows.length - 1))))
@@ -68,6 +65,11 @@ export function Standings({ pos, name }: { pos: EstatesPosition; name: (seat: nu
             ))}
             {hover !== null && <line className="st-cross" x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} />}
           </svg>
+          <table className="sr">
+            <caption>Net worth at the start of each round</caption>
+            <thead><tr><th>Round</th>{pos.seats.map((_, i) => <th key={i}>{name(i)}</th>)}</tr></thead>
+            <tbody>{rows.map((row, r) => <tr key={r}><th>{r + 1}</th>{row.map((v, i) => <td key={i}>{money(v)}</td>)}</tr>)}</tbody>
+          </table>
           {hover !== null && (
             <p className="st-tip" style={{ left: `${Math.min(72, Math.max(28, (x(hover) / W) * 100))}%` }}>
               <b>Round {hover + 1}</b>

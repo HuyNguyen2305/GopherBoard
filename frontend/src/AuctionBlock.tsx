@@ -1,6 +1,6 @@
 import { useId, useState, type CSSProperties } from 'react'
 import { SEAT_HUE } from './dominoes'
-import { BID_STEP, money, type Auction } from './estates'
+import { BID_STEP, bidProblem, money, type Auction } from './estates'
 import { PieceIcon } from './Pieces'
 
 const QUICK = [10, 50, 100]
@@ -24,13 +24,9 @@ export function AuctionBlock({ auction, seats, name, cash, canAct, onBid, onFold
   const id = useId()
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    const n = Number(draft)
-    if (!Number.isInteger(n) || n % BID_STEP !== 0 || n < low || n > cash) {
-      setProblem(`Bid a multiple of ${money(BID_STEP)} from ${money(low)} to ${money(cash)}.`)
-      return
-    }
-    setProblem(null)
-    onBid(n)
+    const bad = bidProblem(draft, low, cash)
+    setProblem(bad)
+    if (!bad) onBid(Number(draft))
   }
   return (
     <section className="ablock" aria-label="Auction">

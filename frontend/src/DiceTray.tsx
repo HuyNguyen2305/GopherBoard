@@ -1,4 +1,4 @@
-import { Die } from './ParcheesiGame'
+import { Die } from './Dice'
 
 /**
  * The dice lie in a felt tray with a walnut rim. A roll throws them in; doubles are called out on a ribbon.

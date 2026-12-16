@@ -292,12 +292,17 @@ func (s *State) roll() {
 		s.emit(Event{Kind: "jailtry", P: p})
 		s.endTurn()
 		return
-	case s.Jail[p] > 0: // the third try failed: pay the fine and move
+	case s.Jail[p] > 0: // the third try failed: a Get Out of Jail Free card is spent first, else the fine is paid, and the player moves
 		s.Jail[p] = 0
-		s.emit(Event{Kind: "free", P: p})
-		if s.pay(p, -1, jailFine, "jail fine") {
-			s.endTurn()
-			return
+		if s.JailCards[p] > 0 {
+			s.JailCards[p]--
+			s.emit(Event{Kind: "free", P: p, Why: "card"})
+		} else {
+			s.emit(Event{Kind: "free", P: p})
+			if s.pay(p, -1, jailFine, "jail fine") {
+				s.endTurn()
+				return
+			}
 		}
 	case double:
 		if s.Doubles++; s.Doubles == 3 {

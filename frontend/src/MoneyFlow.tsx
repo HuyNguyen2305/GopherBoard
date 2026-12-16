@@ -39,8 +39,8 @@ export function MoneyFlow({ flow, seats, name, me }: { flow: FlowRow[]; seats: s
         ))}
       </div>
       <p className="mf-net">
-        {name(who)}: <b className={net >= 0 ? 'up' : 'down'}>{net >= 0 ? '+' : '−'}{money(Math.abs(net))}</b> so far
-        <span> · in {money(total(f.in, IN))}, out {money(sum(OUT.map((c) => f.out[c])))}</span>
+        Cash change for {name(who)}: <b className={net >= 0 ? 'up' : 'down'}>{net >= 0 ? '+' : '−'}{money(Math.abs(net))}</b>
+        <span>in {money(total(f.in, IN))}, out {money(sum(OUT.map((c) => f.out[c])))} (buying counts as out)</span>
       </p>
       <h3>Money in</h3>
       {lines(IN, f.in, 'in')}

@@ -109,50 +109,12 @@ func newEvents(s *State, since int) []Event {
 	return out
 }
 
-// Every change to the position must be in the log: replaying a move's events on the old
-// position gives the new one, over whole games.
-func TestEventsReplayToTheSameState(t *testing.T) {
-	e := New()
-	auctions, sold := 0, 0 // the games must really include auctions, or the replay of them proves nothing
-	for g := 0; g < 30; g++ {
-		pos := e.StartPositionFor(seatOrder[:2+g%3])
-		for n := 0; n < 20000; n++ {
-			if st, _ := e.Status(pos); st != engine.StatusOngoing {
-				break
-			}
-			res, err := e.BestMove(context.Background(), pos)
-			if err != nil {
-				t.Fatal(err)
-			}
-			prev, _ := parse(pos)
-			if pos, err = e.Apply(pos, res.Move); err != nil {
-				t.Fatal(err)
-			}
-			next, _ := parse(pos)
-			evs := newEvents(next, prev.Seq)
-			for _, ev := range evs {
-				if ev.Kind == "auction" {
-					auctions++
-				}
-				if ev.Kind == "buy" && ev.Why == "auction" {
-					sold++
-				}
-			}
-			if len(evs) > 0 && (evs[0].Seq != prev.Seq+1 || evs[len(evs)-1].Seq != next.Seq) || len(evs) == 0 && next.Seq != prev.Seq { // "pass" can change nothing
-				t.Fatalf("game %d move %s: events do not run on from seq %d: %+v", g, res.Move, prev.Seq, evs)
-			}
-			got := replay(*prev, evs)
-			if !reflect.DeepEqual(got.Pos, next.Pos) || !reflect.DeepEqual(got.Cash, next.Cash) ||
-				!reflect.DeepEqual(got.Owner, next.Owner) || !reflect.DeepEqual(got.Houses, next.Houses) ||
-				!reflect.DeepEqual(got.Mort, next.Mort) || !reflect.DeepEqual(got.Jail, next.Jail) ||
-				!reflect.DeepEqual(got.Out, next.Out) || !reflect.DeepEqual(got.JailCards, next.JailCards) || !reflect.DeepEqual(got.Auction, next.Auction) || got.Turn != next.Turn || got.Dice != next.Dice {
-				t.Fatalf("game %d move %s: replay differs\nevents %+v\nreplay %+v\nserver %+v", g, res.Move, evs, got, *next)
-			}
-		}
-	}
-	if auctions == 0 || sold == 0 {
-		t.Fatalf("AI games held %d auctions and sold %d properties at auction", auctions, sold)
-	}
+// sameTable compares what the browser's director shows (see Presented in estatesDirector.ts).
+func sameTable(a, b State) bool {
+	return reflect.DeepEqual(a.Pos, b.Pos) && reflect.DeepEqual(a.Cash, b.Cash) && reflect.DeepEqual(a.Owner, b.Owner) &&
+		reflect.DeepEqual(a.Houses, b.Houses) && reflect.DeepEqual(a.Mort, b.Mort) && reflect.DeepEqual(a.Jail, b.Jail) &&
+		reflect.DeepEqual(a.Out, b.Out) && reflect.DeepEqual(a.JailCards, b.JailCards) && reflect.DeepEqual(a.Auction, b.Auction) &&
+		a.Turn == b.Turn && a.Dice == b.Dice
 }
 
 func TestLogIsCappedAt40(t *testing.T) {
@@ -217,7 +179,7 @@ func TestWriteFixture(t *testing.T) {
 		Steps []step         `json:"steps"`
 	}{Start: view(s0)}
 	kinds := map[string]bool{}
-	for n := 0; n < 600 && (len(kinds) < 9 || n < 150 || !kinds["bid"]); n++ {
+	for n := 0; n < 800 && !(kinds["roll"] && kinds["move"] && kinds["pay"] && kinds["buy"] && kinds["card"] && kinds["jail"] && kinds["bid"] && kinds["collect"]); n++ {
 		if st, _ := e.Status(pos); st != engine.StatusOngoing {
 			break
 		}

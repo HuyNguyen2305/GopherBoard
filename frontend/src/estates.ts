@@ -104,6 +104,28 @@ export const FLOW_LABEL: Record<(typeof FLOW_CATS)[number], string> = {
   salary: 'Go salary', rent: 'Rent', cards: 'Fortune cards', sales: 'Houses sold, loans', tax: 'Taxes and fines', property: 'Properties bought', buildings: 'Houses, loans lifted',
 }
 
+/** Why a bid is not allowed, or null when it is: a whole number of tens from `low` up to the bidder's cash. */
+export function bidProblem(draft: string, low: number, cash: number): string | null {
+  const n = Number(draft)
+  if (draft !== '' && Number.isInteger(n) && n % BID_STEP === 0 && n >= low && n <= cash) return null
+  return `Bid a multiple of ${money(BID_STEP)} from ${money(low)} to ${money(cash)}.`
+}
+
+/** The vertical range of the net-worth chart: it fits the data (worths start near $1,500, so a zero baseline would squash every line), in steps of $250, at least $500 tall. */
+export function chartRange(values: number[]): { lo: number; hi: number } {
+  const lo = Math.max(0, Math.floor((Math.min(...values, 1500) - 100) / 250) * 250)
+  const hi = Math.max(lo + 500, Math.ceil((Math.max(...values, 1500) + 100) / 250) * 250)
+  return { lo, hi }
+}
+
+/** Moves labels that would overlap apart (top to bottom, at least `gap` between neighbours); the result is in the order of the input. */
+export function spreadLabels(ys: number[], gap: number): number[] {
+  const order = ys.map((_, i) => i).sort((a, b) => ys[a] - ys[b])
+  const out = [...ys]
+  order.forEach((i, k) => { if (k > 0 && out[i] - out[order[k - 1]] < gap) out[i] = out[order[k - 1]] + gap })
+  return out
+}
+
 /** What a seat is worth: cash, properties at price (half if mortgaged) and houses at cost. Same sum as the server's netWorth. */
 export function worthOf(p: Pick<EstatesPosition, 'cash' | 'owner' | 'houses' | 'mort'>, seat: number): number {
   let w = p.cash[seat]
@@ -123,7 +145,6 @@ export interface EstateEvent {
   to: number // a seat, a square, or -1 for the bank, by kind
   sq: number
   amount: number
-  card: number
   why: string
   dice: [number, number]
 }

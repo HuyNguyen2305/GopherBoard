@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { anchor, BOARD, cellOf, centre, liftCost, rentNow, worthOf, type EstatesPosition } from './estates.ts'
+import { anchor, BOARD, cellOf, centre, liftCost, rentNow, worthOf, bidProblem, chartRange, spreadLabels, type EstatesPosition } from './estates.ts'
 
 const base = (): EstatesPosition => ({
   seats: ['red', 'blue'], turn: 0, phase: 'roll', round: 1, cash: [1500, 1500], pos: [0, 0], jail: [0, 0], out: [false, false],
@@ -62,4 +62,21 @@ test('net worth counts cash, properties (half when mortgaged) and houses at cost
   p.owner[1] = 0; p.owner[3] = 0; p.houses[1] = 2; p.mort[3] = true
   assert.equal(worthOf(p, 0), 1500 + 60 + 2 * 50 + 30)
   assert.equal(worthOf(p, 1), 1500)
+})
+
+test('a bid must be a multiple of ten, at least the minimum, and no more than the bidder holds', () => {
+  assert.equal(bidProblem('30', 20, 500), null)
+  assert.equal(bidProblem('500', 20, 500), null)
+  for (const bad of ['', '15', '10', '510', '0', 'x']) assert.match(bidProblem(bad, 20, 500)!, /multiple of \$10 from \$20 to \$500/, bad)
+})
+
+test('the chart range fits the data, in steps of 250, at least 500 tall', () => {
+  assert.deepEqual(chartRange([1500, 1500]), { lo: 1250, hi: 1750 })
+  assert.deepEqual(chartRange([900, 2100]), { lo: 750, hi: 2250 })
+  assert.deepEqual(chartRange([0, 1500]), { lo: 0, hi: 1750 })
+})
+
+test('labels that would overlap are pushed apart, keeping their order', () => {
+  assert.deepEqual(spreadLabels([50, 52, 51], 11), [50, 72, 61])
+  assert.deepEqual(spreadLabels([10, 100], 11), [10, 100])
 })

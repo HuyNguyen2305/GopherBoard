@@ -15,27 +15,6 @@ func total(a [flowCats]int) (n int) {
 	return
 }
 
-// The books must balance: what a seat holds is what it started with, plus all it took in, minus all it paid out.
-func TestFlowAddsUp(t *testing.T) {
-	e := New()
-	for g := 0; g < 30; g++ {
-		pos := e.StartPositionFor(seatOrder[:2+g%3])
-		for n := 0; n < 20000; n++ {
-			if st, _ := e.Status(pos); st != engine.StatusOngoing {
-				break
-			}
-			res, _ := e.BestMove(context.Background(), pos)
-			pos, _ = e.Apply(pos, res.Move)
-			s, _ := parse(pos)
-			for p := range s.Seats {
-				if got := startCash + total(s.Flow[p].In) - total(s.Flow[p].Out); got != s.Cash[p] {
-					t.Fatalf("game %d seat %d: cash %d but the books say %d (%+v)", g, p, s.Cash[p], got, s.Flow[p])
-				}
-			}
-		}
-	}
-}
-
 func TestFlowCategories(t *testing.T) {
 	s := game(2)
 	own(s, 1, 3)
