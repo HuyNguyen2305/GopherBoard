@@ -32,6 +32,9 @@ func (s *State) completes(p, sq int) bool {
 
 // choose picks one of the legal moves for the player to move.
 func (s *State) choose(moves []string) string {
+	if s.Phase == phaseAuction {
+		return s.chooseBid(moves)
+	}
 	p := s.Turn
 	cash := s.Cash[p]
 	if s.Phase == phaseLand {

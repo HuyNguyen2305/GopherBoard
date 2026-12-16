@@ -17,9 +17,10 @@ const (
 
 // Phases of a turn.
 const (
-	phaseRoll  = "roll"  // waiting for the roll (or, in jail, to pay); building and mortgages are open
-	phaseLand  = "land"  // on an unowned property: buy it or pass
-	phaseAfter = "after" // rolled and settled: spend, or end the turn
+	phaseRoll    = "roll"    // waiting for the roll (or, in jail, to pay); building and mortgages are open
+	phaseLand    = "land"    // on an unowned property: buy it or pass
+	phaseAfter   = "after"   // rolled and settled: spend, or end the turn
+	phaseAuction = "auction" // a property is being auctioned; Auction.Turn is the bidder to act
 )
 
 // State is the whole game. It is the position: it travels as JSON, so it can be
@@ -46,6 +47,7 @@ type State struct {
 	Drawn     int            `json:"drawn"`     // cards drawn so far; the deck is read round and round
 	Flow      []Flow         `json:"flow"`      // per seat: money in and out by category (stats.go)
 	Worth     [][]int        `json:"worth"`     // net worth of every seat at the start of each round
+	Auction   *Auction       `json:"auction"`   // the property on the block, or nil
 	JailCards []int          `json:"jailcards"` // per seat: Get Out of Jail Free cards held (there is one in the deck)
 }
 
@@ -77,7 +79,8 @@ func parse(pos string) (*State, error) {
 	ok := n >= 2 && n <= 4 && s.Turn >= 0 && s.Turn < n && s.Round >= 1 &&
 		len(s.Cash) == n && len(s.Pos) == n && len(s.Jail) == n && len(s.Out) == n &&
 		len(s.Owner) == Squares && len(s.Houses) == Squares && len(s.Mort) == Squares &&
-		(s.Phase == phaseRoll || s.Phase == phaseLand || s.Phase == phaseAfter)
+		(s.Phase == phaseRoll || s.Phase == phaseLand || s.Phase == phaseAfter || s.Phase == phaseAuction && s.Auction != nil &&
+			s.Auction.Turn >= 0 && s.Auction.Turn < n && len(s.Auction.In) == n && s.Auction.Sq >= 0 && s.Auction.Sq < Squares)
 	for i := 0; ok && i < n; i++ {
 		ok = s.Pos[i] >= 0 && s.Pos[i] < Squares && s.Jail[i] >= 0 && s.Jail[i] <= maxJail
 	}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,6 +21,11 @@ func replay(prev State, evs []Event) State {
 	s.Owner, s.Houses = append([]int(nil), prev.Owner...), append([]int(nil), prev.Houses...)
 	s.Mort = append([]bool(nil), prev.Mort...)
 	s.JailCards = append([]int(nil), prev.JailCards...)
+	if prev.Auction != nil {
+		a := *prev.Auction
+		a.In = slices.Clone(a.In)
+		s.Auction = &a
+	}
 	for _, e := range evs {
 		switch e.Kind {
 		case "roll":
@@ -56,6 +62,20 @@ func replay(prev State, evs []Event) State {
 			if e.Why == "card" {
 				s.JailCards[e.P]--
 			}
+		case "auction":
+			in := make([]bool, len(s.Seats))
+			for p := range in {
+				in[p] = !s.Out[p]
+			}
+			s.Auction = &Auction{Sq: e.Sq, Leader: -1, In: in}
+		case "bidder":
+			s.Auction.Turn = e.P
+		case "bid":
+			s.Auction.Bid, s.Auction.Leader = e.Amount, e.P
+		case "fold":
+			s.Auction.In[e.P] = false
+		case "auctionend":
+			s.Auction = nil
 		case "keepcard":
 			s.JailCards[e.P]++
 		case "bankrupt":
@@ -93,6 +113,7 @@ func newEvents(s *State, since int) []Event {
 // position gives the new one, over whole games.
 func TestEventsReplayToTheSameState(t *testing.T) {
 	e := New()
+	auctions, sold := 0, 0 // the games must really include auctions, or the replay of them proves nothing
 	for g := 0; g < 30; g++ {
 		pos := e.StartPositionFor(seatOrder[:2+g%3])
 		for n := 0; n < 20000; n++ {
@@ -109,6 +130,14 @@ func TestEventsReplayToTheSameState(t *testing.T) {
 			}
 			next, _ := parse(pos)
 			evs := newEvents(next, prev.Seq)
+			for _, ev := range evs {
+				if ev.Kind == "auction" {
+					auctions++
+				}
+				if ev.Kind == "buy" && ev.Why == "auction" {
+					sold++
+				}
+			}
 			if len(evs) > 0 && (evs[0].Seq != prev.Seq+1 || evs[len(evs)-1].Seq != next.Seq) || len(evs) == 0 && next.Seq != prev.Seq { // "pass" can change nothing
 				t.Fatalf("game %d move %s: events do not run on from seq %d: %+v", g, res.Move, prev.Seq, evs)
 			}
@@ -116,10 +145,13 @@ func TestEventsReplayToTheSameState(t *testing.T) {
 			if !reflect.DeepEqual(got.Pos, next.Pos) || !reflect.DeepEqual(got.Cash, next.Cash) ||
 				!reflect.DeepEqual(got.Owner, next.Owner) || !reflect.DeepEqual(got.Houses, next.Houses) ||
 				!reflect.DeepEqual(got.Mort, next.Mort) || !reflect.DeepEqual(got.Jail, next.Jail) ||
-				!reflect.DeepEqual(got.Out, next.Out) || !reflect.DeepEqual(got.JailCards, next.JailCards) || got.Turn != next.Turn || got.Dice != next.Dice {
+				!reflect.DeepEqual(got.Out, next.Out) || !reflect.DeepEqual(got.JailCards, next.JailCards) || !reflect.DeepEqual(got.Auction, next.Auction) || got.Turn != next.Turn || got.Dice != next.Dice {
 				t.Fatalf("game %d move %s: replay differs\nevents %+v\nreplay %+v\nserver %+v", g, res.Move, evs, got, *next)
 			}
 		}
+	}
+	if auctions == 0 || sold == 0 {
+		t.Fatalf("AI games held %d auctions and sold %d properties at auction", auctions, sold)
 	}
 }
 
@@ -209,5 +241,5 @@ func TestWriteFixture(t *testing.T) {
 // view keeps what the director shows, so the fixture stays small.
 func view(s *State) map[string]any {
 	return map[string]any{"pos": s.Pos, "cash": s.Cash, "owner": s.Owner, "houses": s.Houses, "mort": s.Mort,
-		"jail": s.Jail, "out": s.Out, "turn": s.Turn, "dice": s.Dice, "flow": s.Flow, "jailcards": s.JailCards}
+		"jail": s.Jail, "out": s.Out, "turn": s.Turn, "dice": s.Dice, "flow": s.Flow, "jailcards": s.JailCards, "auction": s.Auction}
 }

@@ -79,6 +79,9 @@ func (s *State) legal() []string {
 	if s.over() {
 		return nil
 	}
+	if s.Phase == phaseAuction {
+		return s.auctionMoves()
+	}
 	p := s.Turn
 	var m []string
 	switch s.Phase {
@@ -262,6 +265,8 @@ func (s *State) land() {
 				s.Phase = phaseLand
 				return
 			}
+			s.startAuction(sq) // cannot afford it: it goes to the highest bidder instead
+			return
 		case o != p:
 			if s.pay(p, o, s.rent(sq), "rent, "+b.Name) {
 				s.endTurn()
@@ -308,6 +313,15 @@ func (s *State) roll() {
 
 // apply plays one move, which must be legal.
 func (s *State) apply(move string) error {
+	if s.Phase == phaseAuction && !s.over() {
+		if err := s.applyAuction(move); err != nil {
+			return err
+		}
+		if w, over := s.result(); over {
+			s.emit(Event{Kind: "win", P: w})
+		}
+		return nil
+	}
 	if !slices.Contains(s.legal(), move) {
 		return fmt.Errorf("%w: %q", engine.ErrIllegalMove, move)
 	}
@@ -332,7 +346,7 @@ func (s *State) apply(move string) error {
 		s.emit(Event{Kind: "buy", P: p, Sq: at, Amount: Board[at].Price})
 		s.settle()
 	case "pass":
-		s.settle()
+		s.startAuction(s.Pos[p])
 	case "end":
 		s.endTurn()
 	case "build":
