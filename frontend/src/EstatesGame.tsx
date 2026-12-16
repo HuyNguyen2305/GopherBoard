@@ -2,13 +2,13 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Re
 import type { Game, Seat } from './api'
 import { SEAT_HUE } from './dominoes'
 import {
-  BOARD, GRID, GROUP_INK, GROUP_NAME, JAIL, MAX_ROUNDS, anchor, cellOf, liftCost, money, parsePosition, rentNow,
+  BOARD, GRID, GROUP_INK, GROUP_NAME, JAIL, MAX_ROUNDS, PIECE_NAME, anchor, cellOf, liftCost, money, parsePosition, rentNow,
   type EstatesPosition,
 } from './estates'
 import { describeEvent } from './estatesDirector'
 import { DiceTray } from './DiceTray'
 import { Ledger } from './Ledger'
-import { Piece, PIECE } from './Pieces'
+import { Piece, PieceIcon } from './Pieces'
 import { useDirector } from './useDirector'
 import { RulesButton } from './Rules'
 
@@ -234,8 +234,8 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
           <ul className="seats">
             {pos.seats.map((c, i) => (
               <li key={c} className={`${i === pos.turn && !done ? 'turn' : ''}${pos.out[i] ? ' out' : ''}`}>
-                <span className="swatch pc" style={hue(c)} aria-hidden="true"><svg viewBox="0 0 30 30"><g className="pw-body">{PIECE[c].art()}</g></svg></span>
-                <span className="who">{name(i)}<span className="sr"> plays the {PIECE[c].name} and is on {BOARD[pos.pos[i]].name}</span></span>
+                <span className="swatch pc" style={hue(c)} aria-hidden="true"><PieceIcon seat={c} /></span>
+                <span className="who">{name(i)}<span className="sr"> plays the {PIECE_NAME[c]} and is on {BOARD[pos.pos[i]].name}</span></span>
                 <span className="home">{pos.out[i] ? 'bankrupt' : pos.jail[i] > 0 ? `jail · ${money(pos.cash[i])}` : money(pos.cash[i])}</span>
                 {playing && dir.ledger[0]?.seq === playing.seq && dir.ledger[0].delta[i] && (
                   <b key={playing.seq} className={`delta ${dir.ledger[0].delta[i] > 0 ? 'up' : 'down'}`} aria-hidden="true">

@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
 
 /** Each seat plays one painted figure, so you can tell them apart by shape and not only by colour. */
-export const PIECE: Record<string, { name: string; art: () => ReactNode }> = {
+const PIECE: Record<string, { art: () => ReactNode }> = {
   red: {
-    name: 'top hat',
     art: () => (
       <>
         <ellipse cx="15" cy="23.600" rx="13" ry="3.800" />
@@ -13,7 +12,6 @@ export const PIECE: Record<string, { name: string; art: () => ReactNode }> = {
     ),
   },
   blue: {
-    name: 'racing car',
     art: () => (
       <>
         <path d="M2 22.600V19.600C2 18.200 3 17.400 4.400 17.200L9.400 16.600 12.400 11.800C12.800 11.200 13.400 10.800 14.200 10.800H18.400C19.200 10.800 19.800 11.200 20.200 11.800L22.200 16.200 26.200 17C27.400 17.200 28 18 28 19.200V22.600Z" />
@@ -26,7 +24,6 @@ export const PIECE: Record<string, { name: string; art: () => ReactNode }> = {
     ),
   },
   yellow: {
-    name: 'sailing boat',
     art: () => (
       <>
         <path d="M2.600 21.200H27.400L24 27.200H6Z" />
@@ -37,7 +34,6 @@ export const PIECE: Record<string, { name: string; art: () => ReactNode }> = {
     ),
   },
   green: {
-    name: 'terrier',
     art: () => (
       <>
         <path d="M6.600 14.200 3.200 8.200 8.400 11.600Z" />
@@ -52,6 +48,15 @@ export const PIECE: Record<string, { name: string; art: () => ReactNode }> = {
       </>
     ),
   },
+}
+
+/** The small flat version for lists, in the seat's colour. */
+export function PieceIcon({ seat }: { seat: string }) {
+  return (
+    <svg viewBox="0 0 30 30" aria-hidden="true">
+      <g className="pw-body">{(PIECE[seat] ?? PIECE.red).art()}</g>
+    </svg>
+  )
 }
 
 /** The figure itself, standing on its own small shadow. The shade gradient is defined once, in the board. */

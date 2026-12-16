@@ -16,6 +16,9 @@ export interface Square {
   tax?: number
 }
 
+/** What each seat plays, for screen readers (the drawings are in Pieces.tsx). */
+export const PIECE_NAME: Record<string, string> = { red: 'top hat', blue: 'racing car', yellow: 'sailing boat', green: 'terrier' }
+
 export const MAX_ROUNDS = 100
 export const JAIL = 10
 
