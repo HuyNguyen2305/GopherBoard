@@ -96,3 +96,5 @@ The data is small and mostly about users, so a plain document store is enough. *
 - Headless Chrome driver for checking the page: a CDP script over `--remote-debugging-port` (node 26 has `WebSocket`); anonymous games work: POST /api/games, then put `{color, token}` in `localStorage['gb:seat:<id>']`.
 
 - Friends rail (`Friends.tsx`, rendered by `Shell`): docked 52px token strip at >=1400px only, expands as an overlay (never moves the page); below that the old friends dialog is the only UI. Why 1400: at 1321 Estates' left column shrinks to ~207px and seat names wrap. `.mini` is the shelf-board class, so rail buttons use `.fbtn`. File names must not differ only by case on Windows (`Friends.tsx` vs `friends.ts` broke tsc): pure helpers are in `presence.ts`.
+
+- MongoDB: live-tested on Atlas 2026-12-16. Found and fixed two bugs in main.go (cancelled ctx before the users store; startup log printed the full URI with the password). Keep MONGO_URI in the shell environment, never in a file that is committed.

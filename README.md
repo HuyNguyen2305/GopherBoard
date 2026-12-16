@@ -142,4 +142,4 @@ Matchmaking is a single goroutine (`internal/matchmaker`) that owns one queue pe
 
 ## Storage
 
-Without `MONGO_URI` games and accounts live in memory and are lost on restart. MongoDB is the planned database (collections `games` and `users`); its stores are written but have not been run against a live database yet.
+Without `MONGO_URI` games and accounts live in memory and are lost on restart. Set `MONGO_URI` (an Atlas `mongodb+srv://` string works; allow your IP in Atlas Network Access) and games and accounts persist in the `games` and `users` collections of `MONGO_DB` (default `gopherboard`). Checked against Atlas: an account and a game survive a restart. The startup log prints only the host, never the password.

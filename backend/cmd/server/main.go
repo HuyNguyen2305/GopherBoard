@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"runtime"
@@ -51,8 +52,8 @@ func main() {
 	var users social.Store = social.NewMemoryStore()
 	if uri := os.Getenv("MONGO_URI"); uri != "" {
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel() // one deadline covers both stores' setup
 		ms, err := store.NewMongoStore(cctx, uri, env("MONGO_DB", "gopherboard"))
-		cancel()
 		if err != nil {
 			log.Fatalf("mongo: %v", err)
 		}
@@ -63,7 +64,7 @@ func main() {
 			log.Fatalf("mongo users: %v", err)
 		}
 		users = us
-		log.Printf("using MongoDB at %s", uri)
+		log.Printf("using MongoDB at %s", mongoHost(uri)) // never the whole URI: it holds the password
 	} else {
 		log.Printf("MONGO_URI not set: using in-memory store")
 	}
@@ -122,4 +123,12 @@ func main() {
 	defer cancel()
 	_ = srv.Shutdown(shutdownCtx)
 	svc.Wait() // let in-flight AI searches finish and save
+}
+
+// mongoHost is the host part of a connection string, safe to log.
+func mongoHost(uri string) string {
+	if u, err := url.Parse(uri); err == nil && u.Host != "" {
+		return u.Host
+	}
+	return "(unparsed URI)"
 }
