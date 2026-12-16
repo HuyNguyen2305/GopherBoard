@@ -1,22 +1,41 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { social } from './api'
 import { byPresence, waitingCount } from './presence.ts'
 import { useMe } from './meContext'
 
 /**
  * A rail down the left edge for signed-in players: friend tokens with a presence dot, always visible.
- * The toggle widens it over the page (it never moves the page); invitations and requests are answered here.
+ * The toggle (or the name in the header) widens it over the page, Esc or a click elsewhere narrows it again.
+ * Invitations and requests are answered here, and friends are added, removed and signed out from here.
  * In the lobby `invite` is set: it holds the friends picked for the game being set up.
  */
 export function FriendsRail({ invite }: { invite?: { picked: string[]; toggle: (id: string) => void } }) {
-  const { me, refresh, setGo, openFriends, railOpen: open, setRailOpen: setOpen } = useMe()
+  const { me, refresh, setGo, signOut, railOpen: open, setRailOpen: setOpen } = useMe()
   const [note, setNote] = useState<string | null>(null)
+  const [who, setWho] = useState('')
+  const rail = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const onDown = (e: PointerEvent) => {
+      // The header's name button opens the rail, so a press there must not close it first.
+      if (!rail.current?.contains(e.target as Node) && !(e.target as Element).closest('.acct')) setOpen(false)
+    }
+    addEventListener('keydown', onKey)
+    addEventListener('pointerdown', onDown)
+    return () => {
+      removeEventListener('keydown', onKey)
+      removeEventListener('pointerdown', onDown)
+    }
+  }, [open, setOpen])
+
   if (!me) return null
 
-  const run = (f: () => Promise<unknown>) => async () => {
+  const run = (f: () => Promise<unknown>, ok?: string) => async () => {
     try {
       await f()
-      setNote(null)
+      setNote(ok ?? null)
     } catch (err) {
       setNote((err as Error).message)
     }
@@ -38,14 +57,19 @@ export function FriendsRail({ invite }: { invite?: { picked: string[]; toggle: (
   const waiting = waitingCount(me)
 
   return (
-    <aside className={`frail${open ? ' open' : ''}`} aria-label="Friends">
+    <aside ref={rail} className={`frail${open ? ' open' : ''}`} aria-label="Friends">
       <button className="frail-toggle" aria-expanded={open} onClick={() => setOpen(!open)} aria-label={open ? 'Collapse friends' : `Show friends${waiting ? `, ${waiting} waiting` : ''}`}>
         <span aria-hidden="true">{open ? '‹' : '›'}</span>
+        {!open && (
+          <span className="frail-tag" aria-hidden="true">
+            Friends{online > 0 && <b> · {online} online</b>}
+          </span>
+        )}
         {!open && waiting > 0 && <span className="badge" aria-hidden="true">{waiting}</span>}
       </button>
 
       <div className="frail-body">
-        <p className="frail-title caps" inert={!open}>Friends <span>{online} online</span></p>
+        <p className="frail-title caps" inert={!open}>Friends {online > 0 && <span>{online} online</span>}</p>
 
         {me.invites.map((i) => (
           <div className="frail-ask" key={i.gameId}>
@@ -61,7 +85,7 @@ export function FriendsRail({ invite }: { invite?: { picked: string[]; toggle: (
         ))}
         {me.requests.map((p) => (
           <div className="frail-ask" key={p.id}>
-            <span className="token ask" aria-hidden="true">{p.username[0]}</span>
+            <span className="token ask" aria-hidden="true">+</span>
             <div className="rest" inert={!open}>
               <p><b>{p.username}</b> wants to be friends</p>
               <div className="acts">
@@ -86,14 +110,23 @@ export function FriendsRail({ invite }: { invite?: { picked: string[]; toggle: (
                     {invite.picked.includes(f.id) ? 'Invited' : 'Invite'}
                   </button>
                 )}
+                <button className="fbtn x" aria-label={`Remove ${f.username}`} onClick={() => confirm(`Remove ${f.username} from your friends?`) && run(() => social.unfriend(f.id))()}>×</button>
               </span>
             </li>
           ))}
-          {friends.length === 0 && <li className="empty" inert={!open}>No friends yet.</li>}
+          {friends.length === 0 && <li className="empty" inert={!open}>No friends yet. Add one below.</li>}
         </ul>
 
+        <form className="frail-add" inert={!open} onSubmit={(e) => { e.preventDefault(); const n = who.trim(); run(() => social.requestFriend(n), `Request sent to ${n}.`)().then(() => setWho('')) }}>
+          <input value={who} onChange={(e) => setWho(e.target.value)} maxLength={20} placeholder="Add by username" aria-label="Add a friend by username" required />
+          <button className="fbtn on">Add</button>
+        </form>
         {note && <p className="hint" role="status" inert={!open}>{note}</p>}
-        <button className="linkish frail-manage" inert={!open} onClick={openFriends}>Add, remove, sign out</button>
+
+        <p className="frail-me" inert={!open}>
+          <span>Signed in as <b>{me.username}</b></span>
+          <button className="linkish" onClick={signOut}>Sign out</button>
+        </p>
       </div>
     </aside>
   )

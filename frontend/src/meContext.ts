@@ -9,7 +9,8 @@ export interface MeContext {
   refresh: () => Promise<unknown> // reloads the friends, requests and invitations
   railOpen: boolean // the friends rail is widened; kept here so it survives moving between pages
   setRailOpen: (open: boolean) => void
-  openFriends: () => void // opens the friends and invitations window
+  openFriends: () => void // opens the friends rail, or the friends window in a narrow one
+  signOut: () => Promise<void>
   go: string | null // a game the app should open now (a match was found, an invitation accepted)
   clearGo: () => void
   setGo: (id: string) => void
