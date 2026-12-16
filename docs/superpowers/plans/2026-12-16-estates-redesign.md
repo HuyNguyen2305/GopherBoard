@@ -122,7 +122,69 @@
 
 ---
 
-### Task 6: Polish, responsive check, docs, final review
+### Task 6: Money flow and standings data (engine)
+
+**Files:** Create `backend/internal/engine/estates/stats.go`, `stats_test.go`. Modify `state.go` (`Flow`, `Worth`), `events.go` (`emit` calls `s.track(e)`), `rules.go` (`endTurn` records `Worth` when `Round` rises; `newState` records round 1).
+
+**Interfaces:**
+- Produces: `type Flow struct { In, Out [7]int }` (JSON `in`, `out`); `State.Flow []Flow` (per seat); `State.Worth [][]int` (per round, per seat); `var flowCats = [7]string{"salary","rent","cards","sales","tax","property","buildings"}` (index = position in the arrays); `func (s *State) track(e Event)`. `parse` gives old positions zeroed `Flow` and `Worth` seeded with the current net worth.
+
+- [ ] **Step 1: Failing tests:** `TestFlowAddsUp` (60 seeded AI games: after every move, for every seat, `Cash == 1500 + sum(In) - sum(Out)`; this is the invariant); `TestFlowCategories` (rent paid shows in the payer's `Out[rent]` and the owner's `In[rent]`; Go salary in `In[salary]`; tax in `Out[tax]`; buy in `Out[property]`; build in `Out[buildings]`; selling a house in `In[sales]`); `TestWorthGrowsByRound` (`len(Worth) == Round` after play, each row has one entry per seat, row 0 is 1500 each); `TestOldPositionGetsFlow`.
+- [ ] **Step 2: Run** `go test ./internal/engine/estates -run "Flow|Worth"` — expect FAIL.
+- [ ] **Step 3: Implement** `track` (map each money event to its category and side: `collect` why "passing Go" salary else cards; `pay` to a seat rent (payer out, payee in), to the bank by why: tax names and "jail fine" tax, "Fortune..." cards; `buy` property; `build` and `unmortgage` buildings; `sell` and `mortgage` sales); `Worth` appended using `netWorth`.
+- [ ] **Step 4: Run** `go vet ./... ; go test ./...` — expect PASS (the Task 1 replay test is unaffected).
+- [ ] **Step 5: Commit** `git add backend && git commit -m "estates: money flow and net worth by round"`
+
+---
+
+### Task 7: Standings and money-flow panels (UI)
+
+**Files:** Create `frontend/src/Standings.tsx`, `frontend/src/MoneyFlow.tsx`. Modify `estates.ts` (`flow`, `worth` in `EstatesPosition`, `FLOW_CATS`), `EstatesGame.tsx`, `index.css`; fixture and tests as needed.
+
+**Interfaces:** `<Standings pos seatNames />` (net-worth bars with the leader marked, and a line chart of `worth` by round, direct labels at the line ends, piece icon per line); `<MoneyFlow pos name />` (per player: in-bars to the left, out-bars to the right by category, net figure). Both read the director-shown cash so numbers match what the table shows.
+
+- [ ] **Step 1:** Load the `dataviz` skill and the five design skills; write down the choices in `progress.md`.
+- [ ] **Step 2:** Build both panels (left column under the ledger; right column under your deeds); a test for the net-worth helper `worthOf(pos, seat)` in `estates.ts` (equals the Go `netWorth`) and one for the chart's point list.
+- [ ] **Step 3:** Verify in Chrome at 1440 and 390 after several rounds; `npm run lint ; npm run build ; npm test` pass.
+- [ ] **Step 4: Commit** `git add frontend && git commit -m "estates: standings and money-flow panels"`
+- [ ] **Step 5: Review checkpoint** (tasks 5-7): `/review-checkpoint`; fix; log.
+
+---
+
+### Task 8: Get-Out-of-Jail-Free card (engine, then UI)
+
+**Files:** Modify `cards.go` (card 7 becomes `{"jailfree", 0, 0, "Get Out of Jail Free. Keep this card until you need it."}`; `draw` skips a held jail-free card and keeps one drawn), `state.go` (`JailCards []int` per seat), `rules.go` (move `jail-card`, legal when `Jail[p] > 0 && JailCards[p] > 0`; emits `free` with `why: "card"`), `cards_test.go`, frontend `estates.ts`, `estatesDirector.ts` (`free` with why "card" frees without a fine), `EstatesGame.tsx` (a "Use your card" action; a small card shown under your name while you hold one).
+
+- [ ] **Step 1: Failing tests:** `TestJailFreeCardIsKeptAndUsed` (draw it, `JailCards[p] == 1`; in jail the move is legal and frees without paying; the count returns to 0), `TestHeldCardIsSkipped` (while held, the next draw is the following card), `TestCardReturnsToTheCycleOnceUsed`, and the replay test still passes.
+- [ ] **Step 2:** Run, expect FAIL. **Step 3:** Implement. **Step 4:** `go vet ./... ; go test ./...` and `npm test`, `npm run build`, a browser check of drawing and using it. **Step 5:** Commit `git commit -m "estates: Get Out of Jail Free card"`.
+
+---
+
+### Task 9: Auctions (engine and AI)
+
+**Files:** Create `backend/internal/engine/estates/auction.go`, `auction_test.go`. Modify `state.go` (`Auction *Auction`, phase `auction`), `rules.go` (`land` and `pass` start an auction; `legal` and `apply` handle `bid:N`, `fold`), `ai.go` (bidding), `events.go` (kinds `auction`, `bid`, `fold`).
+
+**Interfaces:** `type Auction struct { Sq, Bid, Leader, Turn int; In []bool }` (JSON lower case); moves `bid:<n>` and `fold`; `func (s *State) startAuction(sq int)`; `func (s *State) valuation(p, sq int) int` (price; +30% if it completes p's colour set; +20% if it stops an opponent one short; capped at `Cash[p] - reserve`). Rules: bidders act in seat order starting after the roller; a bid is at least `Bid + 10` and at most your cash; a player who cannot raise is folded automatically; ends when one bidder is left (they pay `Bid`, or nobody bids: no sale) or everyone has folded; the roller's turn then continues as if they had passed. `Turn` is the bidder to act, so `SideToMove` returns that seat while `phase == auction`.
+
+- [ ] **Step 1: Failing tests:** `TestPassStartsAnAuction`, `TestHighestBidderWins` (two AIs and a human, the winner pays and owns, events `auction`, `bid`, `buy` in order), `TestNobodyBidsLeavesTheSquareWithTheBank`, `TestBidLimits` (below minimum or above cash refused), `TestBrokeBidderIsFolded`, `TestAuctionTurnOrder` (`SideToMove` follows `Turn`), `TestAIAuctionsTerminate` (AI games with auctions still end and keep `checkRules`), and the Task 1 replay test extended with `auction`, `bid`, `fold`.
+- [ ] **Step 2:** Run, expect FAIL. **Step 3:** Implement. **Step 4:** `go vet ./... ; go test ./...`. **Step 5:** Commit `git commit -m "estates: auctions"`.
+
+---
+
+### Task 10: Auction UI
+
+**Files:** Create `frontend/src/AuctionBlock.tsx`. Modify `estates.ts` (`auction` in `EstatesPosition`, `phase` union gains `'auction'`), `estatesDirector.ts` (kinds `auction`, `bid`, `fold`; beat times 900 / 700 / 500), `EstatesGame.tsx`, `index.css`.
+
+**Interfaces:** `<AuctionBlock auction pos name canAct onBid onFold />`: the deed of the square on the block, the current bid and leader, bidders still in, quick-bid buttons (+10, +50, +100, a custom amount field with a visible label) and Fold; keyboard operable; the status line says whose turn it is. The AI's bids play through the director one at a time.
+
+- [ ] **Step 1:** Re-run the design skills' relevant parts; note decisions in `progress.md`.
+- [ ] **Step 2:** Build; extend the fixture (`TestWriteFixture`) so the director test replays an auction.
+- [ ] **Step 3:** Verify in Chrome: decline a property and play an auction through against two AIs; `npm run lint ; npm run build ; npm test`.
+- [ ] **Step 4: Commit** `git add frontend backend && git commit -m "estates: auction block"`
+
+---
+
+### Task 11: Polish, responsive check, docs, final review
 
 **Files:**
 - Modify: `frontend/src/EstatesGame.tsx`, `frontend/src/index.css`, `README.md` (Estates rules: Fortune cards), `memory.md`, `progress.md`, `frontend/src/Rules.tsx` (Estates rules text mentions the Fortune deck)

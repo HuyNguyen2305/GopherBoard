@@ -1,12 +1,14 @@
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Game, Seat } from './api'
 import { SEAT_HUE } from './dominoes'
 import {
-  BOARD, GRID, GROUP_INK, GROUP_NAME, JAIL, MAX_ROUNDS, PIECE_NAME, anchor, cellOf, liftCost, money, parsePosition, rentNow,
+  BOARD, GRID, GROUP_INK, JAIL, MAX_ROUNDS, PIECE_NAME, anchor, cellOf, liftCost, money, parsePosition,
   type EstatesPosition,
 } from './estates'
 import { describeEvent } from './estatesDirector'
+import { Deed } from './Deed'
 import { DiceTray } from './DiceTray'
+import { FortuneCard } from './FortuneCard'
 import { Ledger } from './Ledger'
 import { Piece, PieceIcon } from './Pieces'
 import { useDirector } from './useDirector'
@@ -71,40 +73,6 @@ function Square({ sq, pos, focus, fresh, freshHouse, onPick }: { sq: number; pos
   if (!buyable(sq)) return <div className={cls} style={style}>{body}</div>
   const label = `${s.name}, ${money(s.price!)}, ${o >= 0 ? `owned by ${pos.seats[o]}` : 'for sale'}${h ? (h === 5 ? ', hotel' : `, ${h} ${h === 1 ? 'house' : 'houses'}`) : ''}${pos.mort[sq] ? ', mortgaged' : ''}`
   return <button className={cls} style={style} aria-label={label} aria-pressed={focus} onClick={() => onPick(sq)}>{body}</button>
-}
-
-function Deed({ sq, pos, ownerName, children }: { sq: number; pos: EstatesPosition; ownerName: string | null; children: ReactNode }) {
-  const s = BOARD[sq]
-  const now = rentNow(pos, sq)
-  const h = pos.houses[sq]
-  const ink = s.group !== undefined ? GROUP_INK[s.group] : '#2a2a24'
-  const rows: [string, number | string, boolean][] =
-    s.kind === 'prop'
-      ? [['Rent', s.rent![0], h === 0 && now === s.rent![0]], ['With the whole set', s.rent![0] * 2, h === 0 && now === s.rent![0] * 2], ...[1, 2, 3, 4].map((n): [string, number, boolean] => [`${n} ${n === 1 ? 'house' : 'houses'}`, s.rent![n], h === n]), ['Hotel', s.rent![5], h === 5]]
-      : s.kind === 'rail'
-        ? [1, 2, 3, 4].map((n): [string, number, boolean] => [`${n} ${n === 1 ? 'station' : 'stations'} owned`, 25 << (n - 1), false])
-        : [['One utility', '4 × the dice', false], ['Both utilities', '10 × the dice', false]]
-  return (
-    <section className="deed" aria-label={`Title deed: ${s.name}`}>
-      <header style={{ background: ink }} className={s.group === 1 || s.group === 5 ? 'lightink' : ''}>
-        <small>{s.group !== undefined ? GROUP_NAME[s.group] : s.kind === 'rail' ? 'Station' : 'Utility'}</small>
-        <h3>{s.name}</h3>
-      </header>
-      <dl>
-        {rows.map(([k, v, on]) => (
-          <div key={k} className={on ? 'now' : ''}>
-            <dt>{k}</dt>
-            <dd>{typeof v === 'number' ? money(v) : v}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="foot">
-        {s.kind === 'prop' && <>A house costs {money(s.house!)}. </>}Mortgage value {money(s.price! / 2)}.
-      </p>
-      <p className="who-owns">{pos.mort[sq] ? `Mortgaged by ${ownerName}` : ownerName ? `Owned by ${ownerName}` : `For sale, ${money(s.price!)}`}</p>
-      {children}
-    </section>
-  )
 }
 
 /** Estates: a printed board with the dice, the pawns and the title deeds in the middle of it. */
@@ -210,7 +178,7 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
   const stage = (
     <div className="estage">
       {focus !== null && buyable(focus) && (
-        <Deed sq={focus} pos={pos} ownerName={pos.owner[focus] >= 0 ? name(pos.owner[focus]) : null}>
+        <Deed sq={focus} pos={pos} ownerName={pos.owner[focus] >= 0 ? name(pos.owner[focus]) : null} ownerSeat={pos.owner[focus] >= 0 ? pos.seats[pos.owner[focus]] : null}>
           {deedButtons(focus)}
         </Deed>
       )}
@@ -275,6 +243,7 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
               </div>
               <div className="estage-in">{stage}</div>
             </div>
+            <FortuneCard event={playing?.kind === 'card' ? playing : null} who={playing ? name(playing.p) : ''} />
             <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
               <defs>
                 <linearGradient id="pawn-shade" x1="0" x2="1" y1="0" y2="0">

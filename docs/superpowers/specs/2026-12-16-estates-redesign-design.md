@@ -127,3 +127,44 @@ piece artwork, the visual direction inside the stated constraints.
 Position JSON grows by about 3 KB (the log); the `Log` cap bounds it. The
 client reducer duplicates a little engine logic; the snap-to-server check
 contains it.
+
+## Addendum 2026-12-16: features chosen after the new look
+
+The user approved the look and chose: standings and a money chart, auctions, a
+view of how money is earned and lost, and a Get-Out-of-Jail-Free card. These
+fill the free space under the ledger (left) and under "Your deeds" (right).
+Trading, a manual raise-money screen and a house limit stay out.
+
+- **Money flow (engine).** `State.Flow []Flow` per seat, `Flow{In, Out [7]int}`,
+  categories `salary, rent, cards, sales, tax, property, buildings`. `emit`
+  updates it, so it cannot drift from the log. In: Go salary, rent received,
+  cards, sales (houses sold, mortgage loans). Out: rent paid, cards, tax and
+  jail fines, properties bought, buildings built and mortgages lifted.
+  Invariant, tested over whole games: cash = 1500 + sum(In) - sum(Out).
+- **Standings (engine + UI).** `State.Worth [][]int` holds each seat's net
+  worth at the start of each round (appended when `Round` rises; at most 100
+  rounds). UI, left column under the ledger: net-worth bars (cash and assets
+  stacked, leader marked) and a line chart of net worth by round, one line per
+  piece (the dataviz skill's rules: direct labels, no colour-only meaning).
+- **Money flow (UI).** Right column under "Your deeds": a two-sided bar per
+  player, money in on the left and out on the right, by category, with the
+  net. Reads from `Flow`, so it is right after a reload.
+- **Get-Out-of-Jail-Free.** Replaces the "Overdue library book" card (the deck
+  stays 16). `State.JailCards []int` per seat. The card is kept when drawn;
+  while held, `draw` skips it, so it re-enters the cycle once used. Move
+  `jail-card` (legal in jail when held) frees you without a fine. Event
+  `free` with `why: "card"`.
+- **Auctions.** Passing on a property you could afford, or being unable to
+  afford it, starts an auction (phase `auction`). `State.Auction{Sq, Bid,
+  Leader, Turn, In []bool}`: bidders act in turn order starting after the
+  roller; moves `bid:<amount>` (at least the current bid + 10, at most your
+  cash) and `fold`; the auction ends when one bidder is left or everyone
+  has folded (no sale, the square stays with the bank). The winner pays the
+  bid. AI: bids up to a valuation (price, +30% if it completes its set, +20%
+  if it blocks a set an opponent is one short of, capped by cash minus the
+  reserve), in steps of $10. Events: `auction{Sq}`, `bid{P,Amount}`,
+  `fold{P}`, `buy{P,Sq,Amount}` for the win. A player with no cash to bid
+  is folded automatically.
+- **Approach.** One sensible way for each (the events and director already
+  carry them), so no alternatives were weighed beyond ruling out client-side
+  accounting: it would miss everything before a page load.

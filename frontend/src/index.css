@@ -739,3 +739,43 @@ button.sq:active { transform: scale(0.98); }
 .plog.ledger .lg-delta { grid-column: 2; margin: 0.1rem 0 0; font-size: 0.78rem; }
 .plog.ledger .lg-delta.up { color: #2f7d46; } .plog.ledger .lg-delta.down { color: #a3261f; }
 .tok { width: 5.8%; margin: -4.9% 0 0 -2.9%; }
+
+/* ---- the title deed: a printed card with a stamp ---- */
+.deed { width: min(100%, 17.5rem); padding-bottom: 0.2rem; border-radius: 3px; transform: rotate(-1deg); background: radial-gradient(ellipse at 30% 8%, #fffaf0, #f3e7c9); box-shadow: 0 0 0 1px #3a2a1c, inset 0 0 0 5px #f6ecd2, inset 0 0 0 6px rgba(58, 42, 28, 0.5), 0 18px 26px -10px rgba(0, 0, 0, 0.78); animation: deal-card 280ms var(--ease-out) both; }
+@keyframes deal-card { from { opacity: 0; transform: translateY(16px) rotate(-6deg) scale(0.96); } }
+.deed header { margin: 8px 8px 0; padding: 0.5rem 0.8rem 0.6rem; color: #fff; background: linear-gradient(rgba(255, 255, 255, 0.34), transparent 50%, rgba(0, 0, 0, 0.2)), var(--band); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.deed header.lightink { color: #2a1a10; }
+.deed header small { font-size: 0.6rem; letter-spacing: 0.22em; }
+.deed h3 { font-size: 1.5rem; line-height: 1.1; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3); }
+.deed header.lightink h3 { text-shadow: none; }
+.deed dl { padding: 0.55rem 1rem 0.2rem; }
+.deed dl div { align-items: baseline; padding: 0.24rem 0.3rem; border-bottom: 1px dotted rgba(58, 42, 28, 0.42); }
+.deed dl div.now { background: linear-gradient(90deg, rgba(217, 176, 98, 0.55), rgba(217, 176, 98, 0.2)); border-bottom-style: solid; }
+.deed dl div.now dt::before { content: '▸ '; color: var(--lid); }
+.deed .foot { padding: 0.35rem 1rem 0; }
+.stamp { width: fit-content; margin: 0.55rem 1rem 0.5rem auto; padding: 0.2rem 0.7rem; transform: rotate(-5deg); font: 400 1.05rem/1.1 var(--head); letter-spacing: 0.06em; text-transform: uppercase; color: color-mix(in srgb, var(--seat) 60%, #1c1008); border: 2px solid currentColor; border-radius: 4px; box-shadow: inset 0 0 0 1px currentColor; animation: stamp-down 320ms var(--ease-out) both; }
+.stamp.mort { color: #8f241c; }
+@keyframes stamp-down { from { opacity: 0; transform: rotate(-12deg) scale(1.55); } }
+.forsale { margin: 0.55rem 1rem 0.5rem; padding: 0.2rem 0; text-align: center; font: 600 0.8rem/1.2 var(--body); letter-spacing: 0.18em; text-transform: uppercase; color: #2f6f43; border-block: 3px double rgba(47, 111, 67, 0.55); }
+.deedact { padding: 0 1rem 0.9rem; }
+
+/* ---- a Fortune card turned over in the middle of the board ---- */
+.fcard-stage { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; pointer-events: none; perspective: 90cqw; background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.5), transparent 72%); animation: fstage 2200ms linear both; }
+@keyframes fstage { 0% { opacity: 0; } 8%, 88% { opacity: 1; } 100% { opacity: 0; } }
+.fcard { position: relative; width: 27cqw; aspect-ratio: 3 / 4.1; transform-style: preserve-3d; animation: fflip 2200ms var(--ease-out) both; }
+@keyframes fflip {
+  0% { transform: translateY(16cqw) rotateY(180deg) rotateZ(-9deg) scale(0.7); }
+  22% { transform: translateY(0) rotateY(180deg) rotateZ(-3deg) scale(1); }
+  44% { transform: rotateY(0) rotateZ(-2deg) scale(1.05); }
+  52%, 86% { transform: rotateY(0) rotateZ(-2deg) scale(1); }
+  100% { transform: translateY(-9cqw) rotateY(0) rotateZ(5deg) scale(0.9); }
+}
+.fcard-back, .fcard-face { position: absolute; inset: 0; border-radius: 1.5cqw; backface-visibility: hidden; box-shadow: 0 2cqw 3cqw -0.5cqw rgba(0, 0, 0, 0.7); }
+.fcard-back { transform: rotateY(180deg); display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #93303f, #4a1420 85%); box-shadow: inset 0 0 0 0.9cqw #4a1420, inset 0 0 0 1.2cqw var(--gilt), 0 2cqw 3cqw -0.5cqw rgba(0, 0, 0, 0.7); }
+.fcard-back span { font: 400 12cqw/1 var(--head); color: var(--gilt); text-shadow: 0 0.5cqw 0 rgba(0, 0, 0, 0.45); }
+.fcard-face { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 1cqw; padding: 2.6cqw 2.2cqw 2.2cqw; text-align: center; color: var(--ink); background: radial-gradient(ellipse at 30% 8%, #fffaf0, #f1e4c4); box-shadow: inset 0 0 0 0.7cqw #f6ecd2, inset 0 0 0 0.95cqw rgba(138, 42, 59, 0.8), 0 2cqw 3cqw -0.5cqw rgba(0, 0, 0, 0.7); }
+.fcard-face small { font: 600 1.4cqw/1 var(--body); letter-spacing: 0.3em; text-transform: uppercase; color: var(--lid); }
+.fcard-face p { font: 400 2.25cqw/1.3 var(--head); text-wrap: balance; }
+.fcard-face em { font: italic 400 1.5cqw/1 var(--body); color: var(--ink-soft); }
+@container (max-width: 560px) { .fcard { width: 44cqw; } .fcard-face p { font-size: 3.4cqw; } .fcard-face small, .fcard-face em { font-size: 2.2cqw; } .fcard-back span { font-size: 18cqw; } }
+@media (prefers-reduced-motion: reduce) { .deed, .stamp, .fcard, .fcard-stage { animation: none; } .deed { transform: none; } .fcard-stage { animation: none; } }
