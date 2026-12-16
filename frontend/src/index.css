@@ -860,3 +860,9 @@ button.sq:active { transform: scale(0.98); }
 @media (prefers-reduced-motion: reduce) { .ablock, .ab-bid b { animation: none; } }
 .deed.compact { padding-bottom: 8px; transform: rotate(-0.6deg); }
 .deed.compact h3 { font-size: 1.3rem; }
+
+/* the roll button: under the dice on a wide board; with the other actions under the board when narrow */
+.dtray { display: grid; justify-items: center; }
+.roll-tray { margin-top: 3.4cqw; min-height: 44px; padding-inline: 2.6cqw; font-size: max(2.1cqw, 1.1rem); white-space: nowrap; }
+@media (min-width: 1161px) { .roll-stage { display: none; } }
+@media (max-width: 1160px) { .roll-tray { display: none; } }

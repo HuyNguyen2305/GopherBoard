@@ -197,7 +197,7 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
       <div className="eact">
         {can('buy') && <button className="deal" onClick={() => void play('buy')}>Buy for {money(BOARD[pos.pos[me]].price!)}</button>}
         {can('pass') && <button className="deal quiet" onClick={() => void play('pass')}>Pass</button>}
-        {can('roll') && <button className="deal roll" onClick={() => void play('roll')}>{pos.doubles > 0 ? 'Roll again' : 'Roll the dice'}</button>}
+        {can('roll') && <button className="deal roll roll-stage" onClick={() => void play('roll')}>{pos.doubles > 0 ? 'Roll again' : 'Roll the dice'}</button>}
         {can('jail-card') && <button className="deal" onClick={() => void play('jail-card')}>Use your Get Out of Jail Free card</button>}
         {can('jail-pay') && <button className="deal quiet" onClick={() => void play('jail-pay')}>Pay $50 to leave jail</button>}
         {can('end') && <button className="deal" onClick={() => void play('end')}>End turn</button>}
@@ -253,7 +253,8 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
             <div className={`ecentre${focus !== null && buyable(focus) ? ' withdeed' : ''}`}>
               <p className="emark" aria-hidden="true">Estates</p>
               <div className="edice" key={dir.rollSeq}>
-                <DiceTray dice={pos.dice} rolling={rolling} doubles={pos.dice[0] > 0 && pos.dice[0] === pos.dice[1] && !dir.busy && pos.doubles > 0} />
+                <DiceTray dice={pos.dice} rolling={rolling} doubles={pos.dice[0] > 0 && pos.dice[0] === pos.dice[1] && !dir.busy && pos.doubles > 0}
+                  canRoll={can('roll')} again={pos.doubles > 0} onRoll={() => void play('roll')} />
               </div>
               <div className="estage-in">{stage}</div>
             </div>
