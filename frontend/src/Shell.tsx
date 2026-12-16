@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import type { GameType } from './api'
+import { FriendsRail } from './Friends'
+import { waitingCount } from './presence.ts'
 import { useMe } from './meContext'
 
 const games: [GameType, string][] = [['chess', 'Chess'], ['checkers', 'Checkers'], ['parcheesi', 'Parcheesi'], ['dominoes', 'Dominoes'], ['connect4', 'Connect Four'], ['estates', 'Estates']]
@@ -9,7 +11,7 @@ function Account() {
   const { me, ready, askSignIn, openFriends } = useMe()
   if (!ready) return null
   if (!me) return <button className="acct" onClick={askSignIn}>Sign in</button>
-  const waiting = me.requests.length + me.invites.length
+  const waiting = waitingCount(me)
   return (
     <button className="acct" onClick={openFriends} aria-label={`${me.username}, friends and invitations${waiting ? `, ${waiting} waiting` : ''}`}>
       <span>{me.username}</span>
@@ -19,12 +21,14 @@ function Account() {
 }
 
 /** Top of every page: the club's name (back to the lobby) and the games on its shelf. */
-export function Shell({ active, onHome, onPick, children }: {
+export function Shell({ active, onHome, onPick, invite, children }: {
   active?: GameType
+  invite?: { picked: string[]; toggle: (id: string) => void } // set in the lobby: the rail can then pick friends for the game being set up
   onHome: () => void
   onPick: (type: GameType) => void
   children: ReactNode
 }) {
+  const { me } = useMe()
   return (
     <>
       <header className="top">
@@ -37,7 +41,8 @@ export function Shell({ active, onHome, onPick, children }: {
         </nav>
         <Account />
       </header>
-      {children}
+      <FriendsRail canInvite={!!invite} invite={invite?.picked ?? []} onInvite={invite?.toggle ?? (() => {})} />
+      <div className={me ? 'railed' : undefined}>{children}</div>
     </>
   )
 }

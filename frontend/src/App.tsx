@@ -145,7 +145,7 @@ export default function App() {
   }
 
   return (
-    <Shell active={type} onHome={() => open(null)} onPick={pick}>
+    <Shell active={type} onHome={() => open(null)} onPick={pick} invite={{ picked: invite, toggle: (id) => { setMode('friends'); toggle(id) } }}>
       <main className="lobby">
         <div className="intro">
           <h1>Pull up a chair.</h1>

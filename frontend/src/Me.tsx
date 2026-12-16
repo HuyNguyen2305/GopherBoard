@@ -42,11 +42,11 @@ export function MeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<MeContext>(
     () => ({
-      me, ready, go, setGo, clearGo: () => setGo(null), reopened, noMatch,
+      me, ready, refresh, go, setGo, clearGo: () => setGo(null), reopened, noMatch,
       askSignIn: () => auth.current?.showModal(),
       openFriends: () => friends.current?.showModal(),
     }),
-    [me, ready, go, reopened, noMatch],
+    [me, ready, refresh, go, reopened, noMatch],
   )
   return (
     <Ctx.Provider value={value}>

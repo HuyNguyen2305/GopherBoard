@@ -78,3 +78,5 @@ design review and code review skills and log the result under "Reviews".
 - Connect MongoDB (planned, see the Database plan in memory.md): run the existing Mongo stores for games and users against a live database, then make the social writes atomic.
 - Known gaps (see README): chess threefold repetition, checkers draw rule,
   promotion picker, checkers transposition table / move ordering.
+
+| 2026-12-16 | Friends sidebar (design skills applied by hand, no full review yet) | Rail opaque, docks at 1400px; "AI yellow" still wraps in the Estates seat list at 1410px (pre-existing narrow column) | open |
