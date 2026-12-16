@@ -6,6 +6,7 @@ import {
   type EstatesPosition,
 } from './estates'
 import { describeEvent } from './estatesDirector'
+import { AuctionBlock } from './AuctionBlock'
 import { Deed } from './Deed'
 import { DiceTray } from './DiceTray'
 import { FortuneCard } from './FortuneCard'
@@ -102,7 +103,8 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
   const playing = dir.playing
 
   // The square whose deed is on show: the one you just landed on, else the one you clicked.
-  const focus = pos.phase === 'land' && myTurn && !dir.busy ? pos.pos[me] : picked
+  const auc = pos.auction
+  const focus = auc ? auc.sq : pos.phase === 'land' && myTurn && !dir.busy ? pos.pos[me] : picked
 
   // Pawns walk square by square (a jump to jail is one slide). The layout changes first, then each pawn is
   // animated from where it was to where it now is, through the squares in between.
@@ -145,6 +147,10 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
 
   const status = dir.busy
     ? ((playing && describeEvent(playing, name)) ?? `${name(pos.turn)} ${pos.turn === me ? 'are' : 'is'} playing…`)
+    : auc && !done
+    ? can('fold')
+      ? `Auction for ${BOARD[auc.sq].name}: ${auc.leader >= 0 ? `${money(auc.bid)} from ${name(auc.leader)}` : 'no bids yet'}. Raise or fold?`
+      : `${name(auc.turn)} ${auc.turn === me ? 'are' : 'is'} bidding for ${BOARD[auc.sq].name}…`
     : done
     ? game.status === 'draw'
       ? 'A tie in wealth at the round limit.'
@@ -180,9 +186,13 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
   const stage = (
     <div className="estage">
       {focus !== null && buyable(focus) && (
-        <Deed sq={focus} pos={pos} ownerName={pos.owner[focus] >= 0 ? name(pos.owner[focus]) : null} ownerSeat={pos.owner[focus] >= 0 ? pos.seats[pos.owner[focus]] : null}>
-          {deedButtons(focus)}
+        <Deed sq={focus} pos={pos} ownerName={pos.owner[focus] >= 0 ? name(pos.owner[focus]) : null} ownerSeat={pos.owner[focus] >= 0 ? pos.seats[pos.owner[focus]] : null} compact={!!auc}>
+          {!auc && deedButtons(focus)}
         </Deed>
+      )}
+      {auc && (
+        <AuctionBlock key={`${auc.sq}-${auc.bid}`} auction={auc} seats={pos.seats} name={name} cash={pos.cash[me]} canAct={can('fold')}
+          onBid={(n) => void play(`bid:${n}`)} onFold={() => void play('fold')} />
       )}
       <div className="eact">
         {can('buy') && <button className="deal" onClick={() => void play('buy')}>Buy for {money(BOARD[pos.pos[me]].price!)}</button>}

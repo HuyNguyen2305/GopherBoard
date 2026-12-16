@@ -834,3 +834,30 @@ button.sq:active { transform: scale(0.98); }
 
 /* a held Get Out of Jail Free card, shown as a small tag beside the name */
 .jfc { margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 3px; font: 600 0.62rem/1.3 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: #fff4dc; background: #b8352c; vertical-align: 0.1em; }
+
+/* ---- an auction: the deed on the block, the top bid, who is still in ---- */
+.ablock { width: min(100%, 17.5rem); padding: 0.6rem 0.8rem 0.8rem; border-radius: 4px; background: rgba(20, 6, 10, 0.55); box-shadow: inset 0 0 0 1px rgba(217, 176, 98, 0.55), inset 0 0 0 4px rgba(20, 6, 10, 0.55), inset 0 0 0 5px rgba(217, 176, 98, 0.25); text-align: center; animation: deal-card 260ms var(--ease-out) both; }
+.ab-title { font: 600 0.66rem/1 var(--body); letter-spacing: 0.26em; text-transform: uppercase; color: var(--gilt); }
+.ab-bid { min-height: 2.4rem; margin-top: 0.3rem; display: flex; align-items: baseline; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
+.ab-bid b { font: 400 2.1rem/1 var(--head); color: #f6dc92; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); font-variant-numeric: tabular-nums; animation: bid-pop 320ms var(--ease-out) both; }
+.ab-bid span { font-size: 0.95rem; color: var(--cream); }
+.ab-bid .none { font-style: italic; color: var(--cream-dim); }
+@keyframes bid-pop { from { transform: scale(1.25); opacity: 0.4; } }
+.ab-in { list-style: none; margin: 0.4rem 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 0.8rem; font-size: 0.82rem; }
+.ab-in li { display: flex; align-items: center; gap: 0.25rem; }
+.ab-in .swatch { width: 1.5rem; height: 1.5rem; }
+.ab-in li.out { opacity: 0.4; text-decoration: line-through; }
+.ab-in li.act { color: #f6dc92; font-weight: 600; }
+.ab-form { display: grid; gap: 0.45rem; margin-top: 0.7rem; text-align: left; }
+.ab-form label { font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gilt); }
+.ab-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35rem; }
+.ab-quick .deal { font: 400 1rem var(--head); padding: 0.25rem 0; min-height: 44px; }
+.ab-quick .deal:disabled { opacity: 0.35; cursor: default; }
+.ab-field { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem; }
+.ab-field input { min-width: 0; min-height: 44px; padding: 0 0.7rem; font: 600 1.15rem var(--body); font-variant-numeric: tabular-nums; color: var(--ink); background: #fbf5e6; border: 0; border-radius: 4px; box-shadow: inset 0 0 0 1px #3a2a1c; }
+.ab-field input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px #a3261f; }
+.ab-field .deal { width: auto; padding-inline: 1.3rem; }
+.ab-form .error { font-size: 0.8rem; }
+@media (prefers-reduced-motion: reduce) { .ablock, .ab-bid b { animation: none; } }
+.deed.compact { padding-bottom: 8px; transform: rotate(-0.6deg); }
+.deed.compact h3 { font-size: 1.3rem; }

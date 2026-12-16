@@ -7,7 +7,7 @@ import { applyEvent, beatMs, describeEvent, planUpdate, presentedOf, type Presen
 const start = (): Presented => ({
   pos: [0, 0], cash: [1500, 1500], owner: Array(40).fill(-1), houses: Array(40).fill(0), mort: Array(40).fill(false),
   jail: [0, 0], out: [false, false], turn: 0, dice: [0, 0],
-  flow: [0, 1].map(() => ({ in: Array(7).fill(0), out: Array(7).fill(0) })), jailcards: [0, 0],
+  flow: [0, 1].map(() => ({ in: Array(7).fill(0), out: Array(7).fill(0) })), jailcards: [0, 0], auction: null,
 })
 const ev = (e: Partial<EstateEvent>): EstateEvent => ({ seq: 1, kind: 'turn', p: 0, to: 0, sq: 0, amount: 0, card: 0, why: '', dice: [0, 0], ...e })
 const who = (i: number) => ['Red', 'Blue'][i]
@@ -114,4 +114,20 @@ test('a Get Out of Jail Free card is kept, spent to leave jail, and handed back 
   assert.deepEqual(applyEvent(kept, ev({ kind: 'bankrupt', p: 1, to: 0 })).jailcards, [0, 0])
   assert.equal(describeEvent(ev({ kind: 'free', p: 0, why: 'card' }), who), 'Red used a Get Out of Jail Free card')
   assert.equal(describeEvent(ev({ kind: 'free', p: 0 }), who), 'Red is out of jail')
+})
+
+test('an auction opens, takes bids and folds, and closes; the winner pays through the buy event', () => {
+  let s = applyEvent(start(), ev({ kind: 'auction', p: 0, sq: 3 }))
+  assert.deepEqual(s.auction, { sq: 3, bid: 0, leader: -1, turn: 0, in: [true, true] })
+  s = applyEvent(s, ev({ kind: 'bidder', p: 1 }))
+  s = applyEvent(s, ev({ kind: 'bid', p: 1, amount: 40 }))
+  assert.deepEqual([s.auction!.bid, s.auction!.leader, s.auction!.turn], [40, 1, 1])
+  s = applyEvent(s, ev({ kind: 'fold', p: 0 }))
+  assert.deepEqual(s.auction!.in, [false, true])
+  s = applyEvent(applyEvent(s, ev({ kind: 'auctionend', sq: 3 })), ev({ kind: 'buy', p: 1, sq: 3, amount: 40, why: 'auction' }))
+  assert.deepEqual([s.auction, s.owner[3], s.cash[1]], [null, 1, 1460])
+  assert.equal(describeEvent(ev({ kind: 'buy', p: 1, sq: 3, amount: 40, why: 'auction' }), who), 'Blue won Slice Street at auction for $40')
+  assert.equal(describeEvent(ev({ kind: 'bid', p: 0, amount: 30 }), who), 'Red bid $30')
+  assert.equal(describeEvent(ev({ kind: 'fold', p: 0, why: 'cannot raise' }), who), 'Red cannot raise and drops out')
+  assert.equal(describeEvent(ev({ kind: 'auction', p: 0, sq: 3 }), who), 'Slice Street goes to auction')
 })

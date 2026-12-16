@@ -217,7 +217,7 @@ func TestWriteFixture(t *testing.T) {
 		Steps []step         `json:"steps"`
 	}{Start: view(s0)}
 	kinds := map[string]bool{}
-	for n := 0; n < 400 && (len(kinds) < 9 || n < 150); n++ {
+	for n := 0; n < 600 && (len(kinds) < 9 || n < 150 || !kinds["bid"]); n++ {
 		if st, _ := e.Status(pos); st != engine.StatusOngoing {
 			break
 		}

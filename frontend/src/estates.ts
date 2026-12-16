@@ -72,7 +72,7 @@ export const BOARD: Square[] = [
 export interface EstatesPosition {
   seats: Seat[]
   turn: number
-  phase: 'roll' | 'land' | 'after'
+  phase: 'roll' | 'land' | 'after' | 'auction'
   round: number
   cash: number[]
   pos: number[]
@@ -90,7 +90,12 @@ export interface EstatesPosition {
   flow: FlowRow[] // per seat: money in and out by category
   worth: number[][] // per round, per seat: net worth at the start of the round
   jailcards: number[] // per seat: Get Out of Jail Free cards held
+  auction: Auction | null // the property on the block
 }
+
+/** A property being sold to the highest bidder. `turn` is the bidder to act; bids are multiples of 10. */
+export interface Auction { sq: number; bid: number; leader: number; turn: number; in: boolean[] }
+export const BID_STEP = 10
 
 /** Money in and out of one seat, indexed like FLOW_CATS (backend stats.go keeps the same order). */
 export interface FlowRow { in: number[]; out: number[] }
@@ -130,6 +135,7 @@ export function parsePosition(pos: string): EstatesPosition {
   p.flow ??= p.seats.map(() => ({ in: FLOW_CATS.map(() => 0), out: FLOW_CATS.map(() => 0) })) // a game stored before the books
   p.worth ??= []
   p.jailcards ??= p.seats.map(() => 0)
+  p.auction ??= null
   return p
 }
 

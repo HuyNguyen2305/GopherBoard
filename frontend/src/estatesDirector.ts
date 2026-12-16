@@ -1,4 +1,4 @@
-import { BOARD, money, type EstateEvent, type EstatesPosition, type FlowRow } from './estates.ts'
+import { BOARD, money, type Auction, type EstateEvent, type EstatesPosition, type FlowRow } from './estates.ts'
 
 /** What the table shows right now. The director moves it forward one event at a time. */
 export interface Presented {
@@ -13,16 +13,18 @@ export interface Presented {
   dice: [number, number]
   flow: FlowRow[]
   jailcards: number[]
+  auction: Auction | null
 }
 
 export const presentedOf = (p: EstatesPosition): Presented => ({
   pos: [...p.pos], cash: [...p.cash], owner: [...p.owner], houses: [...p.houses], mort: [...p.mort],
   jail: [...p.jail], out: [...p.out], turn: p.turn, dice: [...p.dice], flow: p.flow.map((f) => ({ in: [...f.in], out: [...f.out] })), jailcards: [...(p.jailcards ?? p.seats.map(() => 0))],
+  auction: p.auction ? { ...p.auction, in: [...p.auction.in] } : null,
 })
 
 /** One event applied to what is shown. Pure; mirrors `replay` in the Go tests, which proves it matches the engine. */
 export function applyEvent(s: Presented, e: EstateEvent): Presented {
-  const n: Presented = { ...s, pos: [...s.pos], cash: [...s.cash], owner: [...s.owner], houses: [...s.houses], mort: [...s.mort], jail: [...s.jail], out: [...s.out], flow: s.flow.map((f) => ({ in: [...f.in], out: [...f.out] })), jailcards: [...s.jailcards] }
+  const n: Presented = { ...s, pos: [...s.pos], cash: [...s.cash], owner: [...s.owner], houses: [...s.houses], mort: [...s.mort], jail: [...s.jail], out: [...s.out], flow: s.flow.map((f) => ({ in: [...f.in], out: [...f.out] })), jailcards: [...s.jailcards], auction: s.auction ? { ...s.auction, in: [...s.auction.in] } : null }
   const book = (seat: number, side: 'in' | 'out', cat: number) => { n.flow[seat][side][cat] += e.amount } // mirrors backend stats.go track
   switch (e.kind) {
     case 'roll': n.dice = [...e.dice]; break
@@ -45,6 +47,11 @@ export function applyEvent(s: Presented, e: EstateEvent): Presented {
     case 'jailtry': n.jail[e.p]++; break
     case 'free': n.jail[e.p] = 0; if (e.why === 'card') n.jailcards[e.p]--; break
     case 'keepcard': n.jailcards[e.p]++; break
+    case 'auction': n.auction = { sq: e.sq, bid: 0, leader: -1, turn: e.p, in: n.out.map((o) => !o) }; break
+    case 'bidder': if (n.auction) n.auction.turn = e.p; break
+    case 'bid': if (n.auction) { n.auction.bid = e.amount; n.auction.leader = e.p } break
+    case 'fold': if (n.auction) n.auction.in[e.p] = false; break
+    case 'auctionend': n.auction = null; break
     case 'bankrupt':
       n.out[e.p] = true
       n.jailcards[e.p] = 0
@@ -68,6 +75,10 @@ export function beatMs(e: EstateEvent, reduced: boolean): number {
       case 'move': return 180 * Math.max(1, (e.to - e.sq + 40) % 40) + 320
       case 'card': return 2200
       case 'jail': return 800
+      case 'auction': case 'bid': return 900
+      case 'bidder': return 350
+      case 'fold': return 650
+      case 'auctionend': return 600
       case 'bankrupt': return 1400
       case 'win': return 1600
       case 'turn': return 500
@@ -107,7 +118,10 @@ export function describeEvent(e: EstateEvent, who: (seat: number) => string): st
     case 'move': return `${me} landed on ${BOARD[e.to].name}`
     case 'collect': return `${me} collected ${money(e.amount)} (${e.why})`
     case 'pay': return `${me} paid ${e.to >= 0 ? who(e.to) : 'the bank'} ${money(e.amount)} (${e.why})`
-    case 'buy': return `${me} bought ${at} for ${money(e.amount)}`
+    case 'buy': return e.why === 'auction' ? `${me} won ${at} at auction for ${money(e.amount)}` : `${me} bought ${at} for ${money(e.amount)}`
+    case 'auction': return `${at} goes to auction`
+    case 'bid': return `${me} bid ${money(e.amount)}`
+    case 'fold': return e.why ? `${me} cannot raise and drops out` : `${me} folded`
     case 'build': return `${me} built on ${at} for ${money(e.amount)}`
     case 'sell': return `${me} sold a house on ${at} for ${money(e.amount)}`
     case 'mortgage': return `${me} mortgaged ${at} for ${money(e.amount)}`
