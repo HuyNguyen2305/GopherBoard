@@ -40,6 +40,8 @@ type State struct {
 	Doubles int            `json:"doubles"` // doubles rolled in a row this turn
 	Dice    [2]int         `json:"dice"`    // the last roll
 	Rng     uint64         `json:"rng"`
+	Log     []Event        `json:"log"` // the last logKeep events, oldest first
+	Seq     int            `json:"seq"` // Seq of the newest event
 }
 
 func newState(seats []engine.Color, first int, seed uint64) *State {

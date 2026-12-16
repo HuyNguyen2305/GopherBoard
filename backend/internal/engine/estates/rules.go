@@ -122,6 +122,7 @@ func (s *State) raise(p, need int) {
 		if sq := s.houseToSell(p); sq >= 0 {
 			s.Houses[sq]--
 			s.Cash[p] += Board[sq].House / 2
+			s.emit(Event{Kind: "sell", P: p, Sq: sq, Amount: Board[sq].House / 2})
 			continue
 		}
 		pick := -1
@@ -135,13 +136,14 @@ func (s *State) raise(p, need int) {
 		}
 		s.Mort[pick] = true
 		s.Cash[p] += Board[pick].Price / 2
+		s.emit(Event{Kind: "mortgage", P: p, Sq: pick, Amount: Board[pick].Price / 2})
 	}
 }
 
 // pay moves amount from player p to `to` (a seat, or -1 for the bank). A player who cannot pay
 // has their buildings sold and properties mortgaged first; if that is still not enough they go
 // bankrupt: everything they have passes to the creditor (or back to the bank). It reports bankruptcy.
-func (s *State) pay(p, to, amount int) bool {
+func (s *State) pay(p, to, amount int, why string) bool {
 	if s.Cash[p] < amount {
 		s.raise(p, amount)
 	}
@@ -150,7 +152,13 @@ func (s *State) pay(p, to, amount int) bool {
 		if to >= 0 {
 			s.Cash[to] += amount
 		}
+		if amount > 0 {
+			s.emit(Event{Kind: "pay", P: p, To: to, Amount: amount, Why: why})
+		}
 		return false
+	}
+	if s.Cash[p] > 0 {
+		s.emit(Event{Kind: "pay", P: p, To: to, Amount: s.Cash[p], Why: why}) // all they had
 	}
 	if to >= 0 {
 		s.Cash[to] += s.Cash[p]
@@ -168,6 +176,7 @@ func (s *State) pay(p, to, amount int) bool {
 		}
 	}
 	s.Out[p] = true
+	s.emit(Event{Kind: "bankrupt", P: p, To: to})
 	return true
 }
 
@@ -185,6 +194,7 @@ func (s *State) endTurn() {
 			s.Round++
 		}
 		if !s.Out[s.Turn] {
+			s.emit(Event{Kind: "turn", P: s.Turn})
 			return
 		}
 	}
@@ -205,17 +215,23 @@ func (s *State) settle() {
 func (s *State) sendToJail() {
 	p := s.Turn
 	s.Pos[p], s.Jail[p] = jailSquare, 1
+	s.emit(Event{Kind: "jail", P: p})
 	s.endTurn()
 }
 
 func (s *State) move(steps int) {
 	p := s.Turn
-	at := s.Pos[p] + steps
-	if at >= Squares {
+	from, at := s.Pos[p], s.Pos[p]+steps
+	passed := at >= Squares
+	if passed {
 		s.Cash[p] += goPay // passing or landing on Go
 		at -= Squares
 	}
 	s.Pos[p] = at
+	s.emit(Event{Kind: "move", P: p, Sq: from, To: at})
+	if passed {
+		s.emit(Event{Kind: "collect", P: p, Amount: goPay, Why: "passing Go"})
+	}
 }
 
 // land deals with the square the current player has just reached.
@@ -228,7 +244,7 @@ func (s *State) land() {
 		s.sendToJail()
 		return
 	case KTax:
-		if s.pay(p, -1, b.Tax) {
+		if s.pay(p, -1, b.Tax, b.Name) {
 			s.endTurn()
 			return
 		}
@@ -240,7 +256,7 @@ func (s *State) land() {
 				return
 			}
 		case o != p:
-			if s.pay(p, o, s.rent(sq)) {
+			if s.pay(p, o, s.rent(sq), "rent, "+b.Name) {
 				s.endTurn()
 				return
 			}
@@ -253,17 +269,21 @@ func (s *State) roll() {
 	p := s.Turn
 	d1, d2 := s.die(), s.die()
 	s.Dice = [2]int{d1, d2}
+	s.emit(Event{Kind: "roll", P: p, Dice: s.Dice})
 	double := d1 == d2
 	switch {
 	case s.Jail[p] > 0 && double:
 		s.Jail[p] = 0 // doubles free you, but earn no extra roll
+		s.emit(Event{Kind: "free", P: p})
 	case s.Jail[p] > 0 && s.Jail[p] < maxJail:
 		s.Jail[p]++
+		s.emit(Event{Kind: "jailtry", P: p})
 		s.endTurn()
 		return
 	case s.Jail[p] > 0: // the third try failed: pay the fine and move
 		s.Jail[p] = 0
-		if s.pay(p, -1, jailFine) {
+		s.emit(Event{Kind: "free", P: p})
+		if s.pay(p, -1, jailFine, "jail fine") {
 			s.endTurn()
 			return
 		}
@@ -291,12 +311,14 @@ func (s *State) apply(move string) error {
 	case "roll":
 		s.roll()
 	case "jail-pay":
-		s.pay(p, -1, jailFine)
+		s.pay(p, -1, jailFine, "jail fine")
 		s.Jail[p] = 0
+		s.emit(Event{Kind: "free", P: p})
 	case "buy":
 		at := s.Pos[p]
 		s.Cash[p] -= Board[at].Price
 		s.Owner[at] = p
+		s.emit(Event{Kind: "buy", P: p, Sq: at, Amount: Board[at].Price})
 		s.settle()
 	case "pass":
 		s.settle()
@@ -305,18 +327,25 @@ func (s *State) apply(move string) error {
 	case "build":
 		s.Cash[p] -= Board[sq].House
 		s.Houses[sq]++
+		s.emit(Event{Kind: "build", P: p, Sq: sq, Amount: Board[sq].House})
 	case "sell":
 		s.Houses[sq]--
 		s.Cash[p] += Board[sq].House / 2
+		s.emit(Event{Kind: "sell", P: p, Sq: sq, Amount: Board[sq].House / 2})
 	case "mortgage":
 		s.Mort[sq] = true
 		s.Cash[p] += Board[sq].Price / 2
+		s.emit(Event{Kind: "mortgage", P: p, Sq: sq, Amount: Board[sq].Price / 2})
 	case "unmortgage":
 		s.Mort[sq] = false
 		s.Cash[p] -= unmortgageCost(sq)
+		s.emit(Event{Kind: "unmortgage", P: p, Sq: sq, Amount: unmortgageCost(sq)})
 	}
 	if s.Phase == phaseAfter && !s.over() && !s.canSpend() && s.Turn == p {
 		s.endTurn() // nothing left to spend on: no need to ask
+	}
+	if w, over := s.result(); over { // legal() is empty once over, so this runs once
+		s.emit(Event{Kind: "win", P: w})
 	}
 	return nil
 }
