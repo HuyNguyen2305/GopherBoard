@@ -1,8 +1,8 @@
 // Package estates implements a property-trading game in the Monopoly style, on a
 // board of our own: 40 squares, money, rent, houses and hotels, jail, bankruptcy.
 //
-// Version 1 leaves out trading, auctions and the two card decks (their squares
-// are inert "Fortune" squares for now), and pays debts automatically: a player
+// Version 1 leaves out trading and auctions, has one deck of Fortune cards (see
+// cards.go) and pays debts automatically: a player
 // who owes more than they hold has houses sold and properties mortgaged until the
 // debt is covered, and goes bankrupt if it still is not.
 package estates
@@ -16,7 +16,7 @@ const (
 	KRail
 	KUtil
 	KTax
-	KFortune // a placeholder for the card decks, which come later
+	KFortune // draws a card from the Fortune deck
 	KJail
 	KGoJail
 	KParking

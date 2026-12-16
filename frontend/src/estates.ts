@@ -16,6 +16,9 @@ export interface Square {
   tax?: number
 }
 
+/** What each seat plays, for screen readers (the drawings are in Pieces.tsx). */
+export const PIECE_NAME: Record<string, string> = { red: 'top hat', blue: 'racing car', yellow: 'sailing boat', green: 'terrier' }
+
 export const MAX_ROUNDS = 100
 export const JAIL = 10
 
@@ -69,7 +72,7 @@ export const BOARD: Square[] = [
 export interface EstatesPosition {
   seats: Seat[]
   turn: number
-  phase: 'roll' | 'land' | 'after'
+  phase: 'roll' | 'land' | 'after' | 'auction'
   round: number
   cash: number[]
   pos: number[]
@@ -80,10 +83,81 @@ export interface EstatesPosition {
   mort: boolean[]
   doubles: number
   dice: [number, number]
+  log: EstateEvent[] // the last 40 events, oldest first
+  seq: number // seq of the newest event
+  drawn: number // Fortune cards drawn so far
+  deck: number[] | null // always null here: the server hides the order
+  flow: FlowRow[] // per seat: money in and out by category
+  worth: number[][] // per round, per seat: net worth at the start of the round
+  jailcards: number[] // per seat: Get Out of Jail Free cards held
+  auction: Auction | null // the property on the block
+}
+
+/** A property being sold to the highest bidder. `turn` is the bidder to act; bids are multiples of 10. */
+export interface Auction { sq: number; bid: number; leader: number; turn: number; in: boolean[] }
+export const BID_STEP = 10
+
+/** Money in and out of one seat, indexed like FLOW_CATS (backend stats.go keeps the same order). */
+export interface FlowRow { in: number[]; out: number[] }
+export const FLOW_CATS = ['salary', 'rent', 'cards', 'sales', 'tax', 'property', 'buildings'] as const
+export const FLOW_LABEL: Record<(typeof FLOW_CATS)[number], string> = {
+  salary: 'Go salary', rent: 'Rent', cards: 'Fortune cards', sales: 'Houses sold, loans', tax: 'Taxes and fines', property: 'Properties bought', buildings: 'Houses, loans lifted',
+}
+
+/** Why a bid is not allowed, or null when it is: a whole number of tens from `low` up to the bidder's cash. */
+export function bidProblem(draft: string, low: number, cash: number): string | null {
+  const n = Number(draft)
+  if (draft !== '' && Number.isInteger(n) && n % BID_STEP === 0 && n >= low && n <= cash) return null
+  return `Bid a multiple of ${money(BID_STEP)} from ${money(low)} to ${money(cash)}.`
+}
+
+/** The vertical range of the net-worth chart: it fits the data (worths start near $1,500, so a zero baseline would squash every line), in steps of $250, at least $500 tall. */
+export function chartRange(values: number[]): { lo: number; hi: number } {
+  const lo = Math.max(0, Math.floor((Math.min(...values, 1500) - 100) / 250) * 250)
+  const hi = Math.max(lo + 500, Math.ceil((Math.max(...values, 1500) + 100) / 250) * 250)
+  return { lo, hi }
+}
+
+/** Moves labels that would overlap apart (top to bottom, at least `gap` between neighbours); the result is in the order of the input. */
+export function spreadLabels(ys: number[], gap: number): number[] {
+  const order = ys.map((_, i) => i).sort((a, b) => ys[a] - ys[b])
+  const out = [...ys]
+  order.forEach((i, k) => { if (k > 0 && out[i] - out[order[k - 1]] < gap) out[i] = out[order[k - 1]] + gap })
+  return out
+}
+
+/** What a seat is worth: cash, properties at price (half if mortgaged) and houses at cost. Same sum as the server's netWorth. */
+export function worthOf(p: Pick<EstatesPosition, 'cash' | 'owner' | 'houses' | 'mort'>, seat: number): number {
+  let w = p.cash[seat]
+  p.owner.forEach((o, sq) => {
+    if (o !== seat) return
+    w += p.mort[sq] ? Math.floor(BOARD[sq].price! / 2) : BOARD[sq].price!
+    w += p.houses[sq] * (BOARD[sq].house ?? 0)
+  })
+  return w
+}
+
+/** One thing that happened. Mirrors backend events.go: integers are always present (0 is a real seat and square). */
+export interface EstateEvent {
+  seq: number
+  kind: string
+  p: number // the player it is about
+  to: number // a seat, a square, or -1 for the bank, by kind
+  sq: number
+  amount: number
+  why: string
+  dice: [number, number]
 }
 
 export function parsePosition(pos: string): EstatesPosition {
-  return JSON.parse(pos) as EstatesPosition
+  const p = JSON.parse(pos) as EstatesPosition
+  p.log ??= [] // a game stored before the event log
+  p.seq ??= 0
+  p.flow ??= p.seats.map(() => ({ in: FLOW_CATS.map(() => 0), out: FLOW_CATS.map(() => 0) })) // a game stored before the books
+  p.worth ??= []
+  p.jailcards ??= p.seats.map(() => 0)
+  p.auction ??= null
+  return p
 }
 
 /** Where a square sits on the 11 by 11 grid of the board (1-based rows and columns). Square 0 is Go, bottom right. */
@@ -144,45 +218,4 @@ export function rentNow(p: EstatesPosition, sq: number): number {
     return (both ? 10 : 4) * (p.dice[0] + p.dice[1])
   }
   return 0
-}
-
-const at = (sq: number) => BOARD[sq].name
-
-/**
- * What one move did, in words, from the position before it and after it. The server keeps no
- * history of events, so the browser works it out from consecutive positions.
- * `name` turns a seat index into what the log should call that player.
- */
-export function describeMove(before: EstatesPosition, after: EstatesPosition, by: number, move: string, name: (i: number) => string): string | null {
-  const me = name(by)
-  const [verb, arg] = move.split(':')
-  const sq = Number(arg)
-  switch (verb) {
-    case 'roll': {
-      const [d1, d2] = after.dice
-      const landed = after.pos[by]
-      const parts = [`${me} rolled ${d1} and ${d2}`]
-      if (before.jail[by] > 0 && after.jail[by] > 0) {
-        parts.push('and stayed in jail')
-      } else if (after.jail[by] > 0) {
-        parts.push(d1 === d2 && before.doubles === 2 ? 'and went to jail for three doubles' : 'and went to jail')
-      } else {
-        parts.push(`and landed on ${at(landed)}`)
-        if (landed < before.pos[by]) parts.push('after passing Go')
-        const payee = after.cash.findIndex((c, i) => i !== by && c > before.cash[i])
-        if (BOARD[landed].kind === 'tax') parts.push(`and paid ${money(BOARD[landed].tax!)}`)
-        else if (payee >= 0) parts.push(`and paid ${name(payee)} ${money(after.cash[payee] - before.cash[payee])}`)
-      }
-      if (after.out[by] && !before.out[by]) parts.push('and went bankrupt')
-      return parts.join(' ')
-    }
-    case 'buy': return `${me} bought ${at(before.pos[by])} for ${money(BOARD[before.pos[by]].price!)}`
-    case 'pass': return `${me} passed on ${at(before.pos[by])}`
-    case 'jail-pay': return `${me} paid $50 to leave jail`
-    case 'build': return `${me} built ${after.houses[sq] === 5 ? 'a hotel' : 'a house'} on ${at(sq)}`
-    case 'sell': return `${me} sold ${before.houses[sq] === 5 ? 'a hotel' : 'a house'} on ${at(sq)}`
-    case 'mortgage': return `${me} mortgaged ${at(sq)}`
-    case 'unmortgage': return `${me} lifted the mortgage on ${at(sq)}`
-    default: return null // ending a turn says nothing
-  }
 }

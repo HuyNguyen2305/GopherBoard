@@ -32,6 +32,9 @@ func (s *State) completes(p, sq int) bool {
 
 // choose picks one of the legal moves for the player to move.
 func (s *State) choose(moves []string) string {
+	if s.Phase == phaseAuction {
+		return s.chooseBid(moves)
+	}
 	p := s.Turn
 	cash := s.Cash[p]
 	if s.Phase == phaseLand {
@@ -67,6 +70,9 @@ func (s *State) choose(moves []string) string {
 		return best
 	}
 	if s.Phase == phaseRoll {
+		if slices.Contains(moves, "jail-card") {
+			return "jail-card" // free, so always better than paying the fine
+		}
 		if slices.Contains(moves, "jail-pay") && cash >= 500 && s.Round <= earlyGameEnds {
 			return "jail-pay"
 		}

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { GameType } from './api'
-import { useMe } from './Me'
+import { useMe } from './meContext'
 
 const games: [GameType, string][] = [['chess', 'Chess'], ['checkers', 'Checkers'], ['parcheesi', 'Parcheesi'], ['dominoes', 'Dominoes'], ['connect4', 'Connect Four'], ['estates', 'Estates']]
 

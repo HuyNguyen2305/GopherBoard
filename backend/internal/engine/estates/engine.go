@@ -59,7 +59,7 @@ func (Engine) SideToMove(pos string) (engine.Color, error) {
 	if err != nil {
 		return "", err
 	}
-	return s.Seats[s.Turn], nil
+	return s.Seats[s.mover()], nil
 }
 
 func (Engine) LegalMoves(pos string) ([]string, error) {
@@ -117,7 +117,7 @@ func (Engine) View(pos string, _ engine.Color) string {
 	if err != nil {
 		return ""
 	}
-	s.Rng = 0
+	s.Rng, s.Deck = 0, nil
 	return s.String()
 }
 

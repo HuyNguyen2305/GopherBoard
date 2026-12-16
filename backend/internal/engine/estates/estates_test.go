@@ -333,17 +333,19 @@ func TestSeatsAndView(t *testing.T) {
 	a2, _ := parse(pos)
 	b2, _ := parse(view)
 	a, b = *a2, *b2
-	a.Rng, b.Rng = 0, 0
+	a.Rng, b.Rng, a.Deck, b.Deck = 0, 0, nil, nil
 	if a.String() != b.String() {
 		t.Fatal("the view changed more than the generator")
 	}
 }
 
-// Whole games between AIs: they always end, nothing impossible ever appears, and playing
-// the same moves again from the start gives the same game.
-func TestAIGamesFinishAndKeepTheRules(t *testing.T) {
+// Whole games between AIs, checked move by move in one pass (playing them is the slow part): the game
+// always ends, nothing impossible appears, replaying the moves gives the same game, replaying a move's events
+// on the old position gives the new one, and every seat's books balance.
+func TestAIGames(t *testing.T) {
 	e := New()
-	for g := 0; g < 40; g++ {
+	auctions, sold := 0, 0 // the games must really include auctions, or checking them proves nothing
+	for g := 0; g < 30; g++ {
 		start := e.StartPositionFor(seatOrder[:2+g%3])
 		pos, moves := start, []string{}
 		for n := 0; ; n++ {
@@ -357,20 +359,49 @@ func TestAIGamesFinishAndKeepTheRules(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			prev, _ := parse(pos)
 			if pos, err = e.Apply(pos, res.Move); err != nil {
 				t.Fatalf("AI played %s: %v", res.Move, err)
 			}
 			moves = append(moves, res.Move)
 			checkRules(t, pos)
+			next, _ := parse(pos)
+
+			evs := newEvents(next, prev.Seq)
+			for _, ev := range evs {
+				auctions += btoi(ev.Kind == "auction")
+				sold += btoi(ev.Kind == "buy" && ev.Why == "auction")
+			}
+			if len(evs) > 0 && (evs[0].Seq != prev.Seq+1 || evs[len(evs)-1].Seq != next.Seq) || len(evs) == 0 && next.Seq != prev.Seq { // "pass" can change nothing
+				t.Fatalf("game %d move %s: events do not run on from seq %d: %+v", g, res.Move, prev.Seq, evs)
+			}
+			if got := replay(*prev, evs); !sameTable(got, *next) {
+				t.Fatalf("game %d move %s: replay differs\nevents %+v\nreplay %+v\nserver %+v", g, res.Move, evs, got, *next)
+			}
+			for p := range next.Seats {
+				if got := startCash + total(next.Flow[p].In) - total(next.Flow[p].Out); got != next.Cash[p] {
+					t.Fatalf("game %d seat %d: cash %d but the books say %d (%+v)", g, p, next.Cash[p], got, next.Flow[p])
+				}
+			}
 		}
-		replay := start
+		replayed := start
 		for _, m := range moves {
-			replay, _ = e.Apply(replay, m)
+			replayed, _ = e.Apply(replayed, m)
 		}
-		if replay != pos {
+		if replayed != pos {
 			t.Fatalf("game %d: replaying the moves gave a different position", g)
 		}
 	}
+	if auctions == 0 || sold == 0 {
+		t.Fatalf("AI games held %d auctions and sold %d properties at auction", auctions, sold)
+	}
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 func checkRules(t *testing.T, pos string) {

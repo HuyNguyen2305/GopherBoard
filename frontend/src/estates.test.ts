@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { anchor, BOARD, cellOf, centre, describeMove, liftCost, rentNow, type EstatesPosition } from './estates.ts'
+import { anchor, BOARD, cellOf, centre, liftCost, rentNow, worthOf, bidProblem, chartRange, spreadLabels, type EstatesPosition } from './estates.ts'
 
 const base = (): EstatesPosition => ({
   seats: ['red', 'blue'], turn: 0, phase: 'roll', round: 1, cash: [1500, 1500], pos: [0, 0], jail: [0, 0], out: [false, false],
-  owner: Array(40).fill(-1), houses: Array(40).fill(0), mort: Array(40).fill(false), doubles: 0, dice: [0, 0],
+  owner: Array(40).fill(-1), houses: Array(40).fill(0), mort: Array(40).fill(false), doubles: 0, dice: [0, 0], log: [], seq: 0, drawn: 0, deck: null, flow: [], worth: [], jailcards: [], auction: null,
 })
-const name = (i: number) => ['Red', 'Blue'][i]
 
 test('the squares run round the board edge: every neighbour is one cell away, corners are where they should be', () => {
   for (let sq = 0; sq < 40; sq++) {
@@ -58,28 +57,26 @@ test('lifting a mortgage costs the loan plus a tenth, rounded up, as on the serv
   assert.equal(liftCost(12), 83) // a utility: 75 plus 7.5, rounded up
 })
 
-test('a roll is told in words, with rent, tax, jail and Go', () => {
-  const before = base()
-  const rent = { ...base(), pos: [3, 0], dice: [1, 2] as [number, number], cash: [1496, 1504] }
-  rent.owner[3] = 1
-  assert.equal(describeMove(before, rent, 0, 'roll', name), 'Red rolled 1 and 2 and landed on Slice Street and paid Blue $4')
-  const tax = { ...base(), pos: [4, 0], dice: [1, 3] as [number, number], cash: [1300, 1500] }
-  assert.equal(describeMove(before, tax, 0, 'roll', name), 'Red rolled 1 and 3 and landed on Income Tax and paid $200')
-  const jail = { ...base(), pos: [10, 0], jail: [1, 0], dice: [3, 5] as [number, number] }
-  assert.equal(describeMove(before, jail, 0, 'roll', name), 'Red rolled 3 and 5 and went to jail')
-  const stay = { ...jail, jail: [2, 0] }
-  assert.equal(describeMove(jail, stay, 0, 'roll', name), 'Red rolled 3 and 5 and stayed in jail')
-  const lap = { ...base(), pos: [2, 0], dice: [1, 4] as [number, number], cash: [1700, 1500] }
-  const late = { ...base(), pos: [37, 0] }
-  assert.match(describeMove(late, lap, 0, 'roll', name)!, /after passing Go/)
+test('net worth counts cash, properties (half when mortgaged) and houses at cost, as the server does', () => {
+  const p = base()
+  p.owner[1] = 0; p.owner[3] = 0; p.houses[1] = 2; p.mort[3] = true
+  assert.equal(worthOf(p, 0), 1500 + 60 + 2 * 50 + 30)
+  assert.equal(worthOf(p, 1), 1500)
 })
 
-test('buying, building and the rest', () => {
-  const before = { ...base(), pos: [3, 0] }
-  assert.equal(describeMove(before, before, 0, 'buy', name), 'Red bought Slice Street for $60')
-  assert.equal(describeMove(before, before, 0, 'pass', name), 'Red passed on Slice Street')
-  const built = base()
-  built.houses[1] = 5
-  assert.equal(describeMove(base(), built, 1, 'build:1', name), 'Blue built a hotel on Pointer Lane')
-  assert.equal(describeMove(base(), base(), 0, 'end', name), null)
+test('a bid must be a multiple of ten, at least the minimum, and no more than the bidder holds', () => {
+  assert.equal(bidProblem('30', 20, 500), null)
+  assert.equal(bidProblem('500', 20, 500), null)
+  for (const bad of ['', '15', '10', '510', '0', 'x']) assert.match(bidProblem(bad, 20, 500)!, /multiple of \$10 from \$20 to \$500/, bad)
+})
+
+test('the chart range fits the data, in steps of 250, at least 500 tall', () => {
+  assert.deepEqual(chartRange([1500, 1500]), { lo: 1250, hi: 1750 })
+  assert.deepEqual(chartRange([900, 2100]), { lo: 750, hi: 2250 })
+  assert.deepEqual(chartRange([0, 1500]), { lo: 0, hi: 1750 })
+})
+
+test('labels that would overlap are pushed apart, keeping their order', () => {
+  assert.deepEqual(spreadLabels([50, 52, 51], 11), [50, 72, 61])
+  assert.deepEqual(spreadLabels([10, 100], 11), [10, 100])
 })

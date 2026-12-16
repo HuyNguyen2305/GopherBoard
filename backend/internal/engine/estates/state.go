@@ -17,29 +17,38 @@ const (
 
 // Phases of a turn.
 const (
-	phaseRoll  = "roll"  // waiting for the roll (or, in jail, to pay); building and mortgages are open
-	phaseLand  = "land"  // on an unowned property: buy it or pass
-	phaseAfter = "after" // rolled and settled: spend, or end the turn
+	phaseRoll    = "roll"    // waiting for the roll (or, in jail, to pay); building and mortgages are open
+	phaseLand    = "land"    // on an unowned property: buy it or pass
+	phaseAfter   = "after"   // rolled and settled: spend, or end the turn
+	phaseAuction = "auction" // a property is being auctioned; Auction.Turn is the bidder to act
 )
 
 // State is the whole game. It is the position: it travels as JSON, so it can be
 // stored and sent to the browser as is. The dice are rolled from Rng, which every
 // roll advances, so the same moves from the same position give the same game.
 type State struct {
-	Seats   []engine.Color `json:"seats"` // in turn order
-	Turn    int            `json:"turn"`
-	Phase   string         `json:"phase"`
-	Round   int            `json:"round"` // starts at 1
-	Cash    []int          `json:"cash"`
-	Pos     []int          `json:"pos"`
-	Jail    []int          `json:"jail"`   // 0 free; 1 to 3 is the try number the next roll will be
-	Out     []bool         `json:"out"`    // bankrupt
-	Owner   []int          `json:"owner"`  // per square: a seat index, or -1 for the bank
-	Houses  []int          `json:"houses"` // per square: 0 to 4 houses, 5 is a hotel
-	Mort    []bool         `json:"mort"`
-	Doubles int            `json:"doubles"` // doubles rolled in a row this turn
-	Dice    [2]int         `json:"dice"`    // the last roll
-	Rng     uint64         `json:"rng"`
+	Seats     []engine.Color `json:"seats"` // in turn order
+	Turn      int            `json:"turn"`
+	Phase     string         `json:"phase"`
+	Round     int            `json:"round"` // starts at 1
+	Cash      []int          `json:"cash"`
+	Pos       []int          `json:"pos"`
+	Jail      []int          `json:"jail"`   // 0 free; 1 to 3 is the try number the next roll will be
+	Out       []bool         `json:"out"`    // bankrupt
+	Owner     []int          `json:"owner"`  // per square: a seat index, or -1 for the bank
+	Houses    []int          `json:"houses"` // per square: 0 to 4 houses, 5 is a hotel
+	Mort      []bool         `json:"mort"`
+	Doubles   int            `json:"doubles"` // doubles rolled in a row this turn
+	Dice      [2]int         `json:"dice"`    // the last roll
+	Rng       uint64         `json:"rng"`
+	Log       []Event        `json:"log"`       // the last logKeep events, oldest first
+	Seq       int            `json:"seq"`       // Seq of the newest event
+	Deck      []int          `json:"deck"`      // Fortune cards in draw order; hidden from the browser
+	Drawn     int            `json:"drawn"`     // cards drawn so far; the deck is read round and round
+	Flow      []Flow         `json:"flow"`      // per seat: money in and out by category (stats.go)
+	Worth     [][]int        `json:"worth"`     // net worth of every seat at the start of each round
+	Auction   *Auction       `json:"auction"`   // the property on the block, or nil
+	JailCards []int          `json:"jailcards"` // per seat: Get Out of Jail Free cards held (there is one in the deck)
 }
 
 func newState(seats []engine.Color, first int, seed uint64) *State {
@@ -48,14 +57,16 @@ func newState(seats []engine.Color, first int, seed uint64) *State {
 		Seats: seats, Turn: first, Phase: phaseRoll, Round: 1,
 		Cash: make([]int, n), Pos: make([]int, n), Jail: make([]int, n), Out: make([]bool, n),
 		Owner: make([]int, Squares), Houses: make([]int, Squares), Mort: make([]bool, Squares),
-		Rng: seed,
+		Rng: seed, Deck: shuffledDeck(seed),
 	}
 	for i := range s.Cash {
 		s.Cash[i] = startCash
 	}
+	s.Flow, s.JailCards = make([]Flow, n), make([]int, n)
 	for i := range s.Owner {
 		s.Owner[i] = -1
 	}
+	s.recordWorth()
 	return s
 }
 
@@ -68,15 +79,31 @@ func parse(pos string) (*State, error) {
 	ok := n >= 2 && n <= 4 && s.Turn >= 0 && s.Turn < n && s.Round >= 1 &&
 		len(s.Cash) == n && len(s.Pos) == n && len(s.Jail) == n && len(s.Out) == n &&
 		len(s.Owner) == Squares && len(s.Houses) == Squares && len(s.Mort) == Squares &&
-		(s.Phase == phaseRoll || s.Phase == phaseLand || s.Phase == phaseAfter)
+		(s.Phase == phaseRoll || s.Phase == phaseLand || s.Phase == phaseAfter || s.Phase == phaseAuction && s.Auction != nil &&
+			s.Auction.Turn >= 0 && s.Auction.Turn < n && len(s.Auction.In) == n && s.Auction.Sq >= 0 && s.Auction.Sq < Squares)
 	for i := 0; ok && i < n; i++ {
 		ok = s.Pos[i] >= 0 && s.Pos[i] < Squares && s.Jail[i] >= 0 && s.Jail[i] <= maxJail
 	}
 	for i := 0; ok && i < Squares; i++ {
 		ok = s.Owner[i] >= -1 && s.Owner[i] < n && s.Houses[i] >= 0 && s.Houses[i] <= 5
 	}
+	if ok && len(s.Deck) != 0 && len(s.Deck) != deckSize {
+		ok = false
+	}
 	if !ok {
 		return nil, fmt.Errorf("estates: impossible position")
+	}
+	if len(s.Deck) == 0 { // a game stored before the cards: give it a deck, the same one every time
+		s.Deck = shuffledDeck(s.Rng)
+	}
+	if len(s.Flow) != n { // before the books: start them now (the old money is not reconstructed)
+		s.Flow = make([]Flow, n)
+	}
+	if len(s.JailCards) != n {
+		s.JailCards = make([]int, n)
+	}
+	if len(s.Worth) == 0 {
+		s.recordWorth()
 	}
 	return &s, nil
 }
