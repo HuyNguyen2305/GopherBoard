@@ -192,6 +192,7 @@ func (s *State) endTurn() {
 		s.Turn = (s.Turn + 1) % len(s.Seats)
 		if s.Turn == 0 {
 			s.Round++
+			s.recordWorth()
 		}
 		if !s.Out[s.Turn] {
 			s.emit(Event{Kind: "turn", P: s.Turn})

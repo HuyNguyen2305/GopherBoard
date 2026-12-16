@@ -44,6 +44,8 @@ type State struct {
 	Seq     int            `json:"seq"`   // Seq of the newest event
 	Deck    []int          `json:"deck"`  // Fortune cards in draw order; hidden from the browser
 	Drawn   int            `json:"drawn"` // cards drawn so far; the deck is read round and round
+	Flow    []Flow         `json:"flow"`  // per seat: money in and out by category (stats.go)
+	Worth   [][]int        `json:"worth"` // net worth of every seat at the start of each round
 }
 
 func newState(seats []engine.Color, first int, seed uint64) *State {
@@ -57,9 +59,11 @@ func newState(seats []engine.Color, first int, seed uint64) *State {
 	for i := range s.Cash {
 		s.Cash[i] = startCash
 	}
+	s.Flow = make([]Flow, n)
 	for i := range s.Owner {
 		s.Owner[i] = -1
 	}
+	s.recordWorth()
 	return s
 }
 
@@ -87,6 +91,12 @@ func parse(pos string) (*State, error) {
 	}
 	if len(s.Deck) == 0 { // a game stored before the cards: give it a deck, the same one every time
 		s.Deck = shuffledDeck(s.Rng)
+	}
+	if len(s.Flow) != n { // before the books: start them now (the old money is not reconstructed)
+		s.Flow = make([]Flow, n)
+	}
+	if len(s.Worth) == 0 {
+		s.recordWorth()
 	}
 	return &s, nil
 }

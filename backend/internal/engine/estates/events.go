@@ -29,6 +29,7 @@ type Event struct {
 func (s *State) emit(e Event) {
 	s.Seq++
 	e.Seq = s.Seq
+	s.track(e)
 	s.Log = append(s.Log, e)
 	if len(s.Log) > logKeep {
 		s.Log = s.Log[len(s.Log)-logKeep:]
