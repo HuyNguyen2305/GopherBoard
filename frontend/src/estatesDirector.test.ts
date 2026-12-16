@@ -7,7 +7,7 @@ import { applyEvent, beatMs, describeEvent, planUpdate, presentedOf, type Presen
 const start = (): Presented => ({
   pos: [0, 0], cash: [1500, 1500], owner: Array(40).fill(-1), houses: Array(40).fill(0), mort: Array(40).fill(false),
   jail: [0, 0], out: [false, false], turn: 0, dice: [0, 0],
-  flow: [0, 1].map(() => ({ in: Array(7).fill(0), out: Array(7).fill(0) })),
+  flow: [0, 1].map(() => ({ in: Array(7).fill(0), out: Array(7).fill(0) })), jailcards: [0, 0],
 })
 const ev = (e: Partial<EstateEvent>): EstateEvent => ({ seq: 1, kind: 'turn', p: 0, to: 0, sq: 0, amount: 0, card: 0, why: '', dice: [0, 0], ...e })
 const who = (i: number) => ['Red', 'Blue'][i]
@@ -60,7 +60,7 @@ test('events from the Go engine, replayed, give the server position after every 
   let s: Presented = presentedOf(fx.start)
   const kinds = new Set<string>()
   fx.steps.forEach((step: { events: EstateEvent[]; after: Presented }, i: number) => {
-    for (const e of step.events) {
+    for (const e of step.events ?? []) { // a move that changes nothing (a pass) records null
       s = applyEvent(s, e)
       kinds.add(e.kind)
     }
@@ -103,4 +103,15 @@ test('when the log no longer joins up with what was seen, the table is shown as 
   assert.deepEqual(planUpdate(3, { seq: 11, log }), { kind: 'snap' }) // 4..9 fell off the log
   assert.deepEqual(planUpdate(9, { seq: 9, log: [] }) , { kind: 'same' })
   assert.deepEqual(planUpdate(5, { seq: 7, log: [] }), { kind: 'snap' }) // a position that lost its log
+})
+
+test('a Get Out of Jail Free card is kept, spent to leave jail, and handed back on bankruptcy', () => {
+  let s = applyEvent(start(), ev({ kind: 'keepcard', p: 0 }))
+  assert.deepEqual(s.jailcards, [1, 0])
+  s = applyEvent(applyEvent(s, ev({ kind: 'jail', p: 0 })), ev({ kind: 'free', p: 0, why: 'card' }))
+  assert.deepEqual([s.jail[0], s.jailcards[0]], [0, 0])
+  const kept = applyEvent(start(), ev({ kind: 'keepcard', p: 1 }))
+  assert.deepEqual(applyEvent(kept, ev({ kind: 'bankrupt', p: 1, to: 0 })).jailcards, [0, 0])
+  assert.equal(describeEvent(ev({ kind: 'free', p: 0, why: 'card' }), who), 'Red used a Get Out of Jail Free card')
+  assert.equal(describeEvent(ev({ kind: 'free', p: 0 }), who), 'Red is out of jail')
 })

@@ -188,6 +188,7 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
         {can('buy') && <button className="deal" onClick={() => void play('buy')}>Buy for {money(BOARD[pos.pos[me]].price!)}</button>}
         {can('pass') && <button className="deal quiet" onClick={() => void play('pass')}>Pass</button>}
         {can('roll') && <button className="deal roll" onClick={() => void play('roll')}>{pos.doubles > 0 ? 'Roll again' : 'Roll the dice'}</button>}
+        {can('jail-card') && <button className="deal" onClick={() => void play('jail-card')}>Use your Get Out of Jail Free card</button>}
         {can('jail-pay') && <button className="deal quiet" onClick={() => void play('jail-pay')}>Pay $50 to leave jail</button>}
         {can('end') && <button className="deal" onClick={() => void play('end')}>End turn</button>}
       </div>
@@ -205,7 +206,7 @@ export function EstatesTable({ game, humanColor, myTurn, legal, error, play, onE
             {pos.seats.map((c, i) => (
               <li key={c} className={`${i === pos.turn && !done ? 'turn' : ''}${pos.out[i] ? ' out' : ''}`}>
                 <span className="swatch pc" style={hue(c)} aria-hidden="true"><PieceIcon seat={c} /></span>
-                <span className="who">{name(i)}<span className="sr"> plays the {PIECE_NAME[c]} and is on {BOARD[pos.pos[i]].name}</span></span>
+                <span className="who">{name(i)}{pos.jailcards[i] > 0 && <span className="jfc" title="Holds a Get Out of Jail Free card">free pass</span>}<span className="sr"> plays the {PIECE_NAME[c]} and is on {BOARD[pos.pos[i]].name}{pos.jailcards[i] > 0 ? ', holding a Get Out of Jail Free card' : ''}</span></span>
                 <span className="home">{pos.out[i] ? 'bankrupt' : pos.jail[i] > 0 ? `jail · ${money(pos.cash[i])}` : money(pos.cash[i])}</span>
                 {playing && dir.ledger[0]?.seq === playing.seq && dir.ledger[0].delta[i] && (
                   <b key={playing.seq} className={`delta ${dir.ledger[0].delta[i] > 0 ? 'up' : 'down'}`} aria-hidden="true">

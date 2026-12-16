@@ -4,7 +4,7 @@ import { anchor, BOARD, cellOf, centre, liftCost, rentNow, worthOf, type Estates
 
 const base = (): EstatesPosition => ({
   seats: ['red', 'blue'], turn: 0, phase: 'roll', round: 1, cash: [1500, 1500], pos: [0, 0], jail: [0, 0], out: [false, false],
-  owner: Array(40).fill(-1), houses: Array(40).fill(0), mort: Array(40).fill(false), doubles: 0, dice: [0, 0], log: [], seq: 0, drawn: 0, deck: null, flow: [], worth: [],
+  owner: Array(40).fill(-1), houses: Array(40).fill(0), mort: Array(40).fill(false), doubles: 0, dice: [0, 0], log: [], seq: 0, drawn: 0, deck: null, flow: [], worth: [], jailcards: [],
 })
 
 test('the squares run round the board edge: every neighbour is one cell away, corners are where they should be', () => {

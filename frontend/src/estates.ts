@@ -89,6 +89,7 @@ export interface EstatesPosition {
   deck: number[] | null // always null here: the server hides the order
   flow: FlowRow[] // per seat: money in and out by category
   worth: number[][] // per round, per seat: net worth at the start of the round
+  jailcards: number[] // per seat: Get Out of Jail Free cards held
 }
 
 /** Money in and out of one seat, indexed like FLOW_CATS (backend stats.go keeps the same order). */
@@ -128,6 +129,7 @@ export function parsePosition(pos: string): EstatesPosition {
   p.seq ??= 0
   p.flow ??= p.seats.map(() => ({ in: FLOW_CATS.map(() => 0), out: FLOW_CATS.map(() => 0) })) // a game stored before the books
   p.worth ??= []
+  p.jailcards ??= p.seats.map(() => 0)
   return p
 }
 

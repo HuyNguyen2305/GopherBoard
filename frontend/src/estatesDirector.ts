@@ -12,16 +12,17 @@ export interface Presented {
   turn: number
   dice: [number, number]
   flow: FlowRow[]
+  jailcards: number[]
 }
 
 export const presentedOf = (p: EstatesPosition): Presented => ({
   pos: [...p.pos], cash: [...p.cash], owner: [...p.owner], houses: [...p.houses], mort: [...p.mort],
-  jail: [...p.jail], out: [...p.out], turn: p.turn, dice: [...p.dice], flow: p.flow.map((f) => ({ in: [...f.in], out: [...f.out] })),
+  jail: [...p.jail], out: [...p.out], turn: p.turn, dice: [...p.dice], flow: p.flow.map((f) => ({ in: [...f.in], out: [...f.out] })), jailcards: [...(p.jailcards ?? p.seats.map(() => 0))],
 })
 
 /** One event applied to what is shown. Pure; mirrors `replay` in the Go tests, which proves it matches the engine. */
 export function applyEvent(s: Presented, e: EstateEvent): Presented {
-  const n: Presented = { ...s, pos: [...s.pos], cash: [...s.cash], owner: [...s.owner], houses: [...s.houses], mort: [...s.mort], jail: [...s.jail], out: [...s.out], flow: s.flow.map((f) => ({ in: [...f.in], out: [...f.out] })) }
+  const n: Presented = { ...s, pos: [...s.pos], cash: [...s.cash], owner: [...s.owner], houses: [...s.houses], mort: [...s.mort], jail: [...s.jail], out: [...s.out], flow: s.flow.map((f) => ({ in: [...f.in], out: [...f.out] })), jailcards: [...s.jailcards] }
   const book = (seat: number, side: 'in' | 'out', cat: number) => { n.flow[seat][side][cat] += e.amount } // mirrors backend stats.go track
   switch (e.kind) {
     case 'roll': n.dice = [...e.dice]; break
@@ -42,9 +43,11 @@ export function applyEvent(s: Presented, e: EstateEvent): Presented {
     case 'unmortgage': n.mort[e.sq] = false; n.cash[e.p] -= e.amount; book(e.p, 'out', 6); break
     case 'jail': n.pos[e.p] = 10; n.jail[e.p] = 1; break
     case 'jailtry': n.jail[e.p]++; break
-    case 'free': n.jail[e.p] = 0; break
+    case 'free': n.jail[e.p] = 0; if (e.why === 'card') n.jailcards[e.p]--; break
+    case 'keepcard': n.jailcards[e.p]++; break
     case 'bankrupt':
       n.out[e.p] = true
+      n.jailcards[e.p] = 0
       n.owner.forEach((o, sq) => {
         if (o !== e.p) return
         n.houses[sq] = 0
@@ -68,7 +71,7 @@ export function beatMs(e: EstateEvent, reduced: boolean): number {
       case 'bankrupt': return 1400
       case 'win': return 1600
       case 'turn': return 500
-      case 'jailtry': case 'free': return 600
+      case 'jailtry': case 'free': case 'keepcard': return 600
       default: return 1000 // money and property
     }
   })()
@@ -112,7 +115,8 @@ export function describeEvent(e: EstateEvent, who: (seat: number) => string): st
     case 'card': return `${me} drew: ${e.why}`
     case 'jail': return `${me} went to jail`
     case 'jailtry': return `${me} stayed in jail`
-    case 'free': return `${me} is out of jail`
+    case 'free': return e.why === 'card' ? `${me} used a Get Out of Jail Free card` : `${me} is out of jail`
+    case 'keepcard': return `${me} keeps the card for later`
     case 'bankrupt': return `${me} is bankrupt; everything goes to ${e.to >= 0 ? who(e.to) : 'the bank'}`
     case 'win': return e.p >= 0 ? `${who(e.p)} won the game` : 'The game ended in a tie'
     default: return null
