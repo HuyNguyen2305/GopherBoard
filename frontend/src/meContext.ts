@@ -7,6 +7,8 @@ export interface MeContext {
   ready: boolean // the first /api/me answer has arrived
   askSignIn: () => void // opens the sign-in window
   refresh: () => Promise<unknown> // reloads the friends, requests and invitations
+  railOpen: boolean // the friends rail is widened; kept here so it survives moving between pages
+  setRailOpen: (open: boolean) => void
   openFriends: () => void // opens the friends and invitations window
   go: string | null // a game the app should open now (a match was found, an invitation accepted)
   clearGo: () => void

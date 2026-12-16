@@ -41,7 +41,7 @@ export function Shell({ active, onHome, onPick, invite, children }: {
         </nav>
         <Account />
       </header>
-      <FriendsRail canInvite={!!invite} invite={invite?.picked ?? []} onInvite={invite?.toggle ?? (() => {})} />
+      <FriendsRail invite={invite} />
       <div className={me ? 'railed' : undefined}>{children}</div>
     </>
   )

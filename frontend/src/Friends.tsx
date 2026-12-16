@@ -6,11 +6,10 @@ import { useMe } from './meContext'
 /**
  * A rail down the left edge for signed-in players: friend tokens with a presence dot, always visible.
  * The toggle widens it over the page (it never moves the page); invitations and requests are answered here.
- * `canInvite` is true in the lobby, where `invite` holds the friends picked for the game being set up.
+ * In the lobby `invite` is set: it holds the friends picked for the game being set up.
  */
-export function FriendsRail({ canInvite, invite, onInvite }: { canInvite: boolean; invite: string[]; onInvite: (id: string) => void }) {
-  const { me, refresh, setGo, openFriends } = useMe()
-  const [open, setOpen] = useState(false)
+export function FriendsRail({ invite }: { invite?: { picked: string[]; toggle: (id: string) => void } }) {
+  const { me, refresh, setGo, openFriends, railOpen: open, setRailOpen: setOpen } = useMe()
   const [note, setNote] = useState<string | null>(null)
   if (!me) return null
 
@@ -24,6 +23,8 @@ export function FriendsRail({ canInvite, invite, onInvite }: { canInvite: boolea
     refresh()
   }
   const accept = (gameId: string) => async () => {
+    // Accepting opens that game, so ask first when a game is open (its address carries ?game=).
+    if (new URLSearchParams(location.search).has('game') && !confirm('Accepting leaves the game you are in. You can come back to it from its address. Leave it?')) return
     try {
       const g = await social.respondInvite(gameId, true)
       if (g) setGo(g.id)
@@ -80,9 +81,9 @@ export function FriendsRail({ canInvite, invite, onInvite }: { canInvite: boolea
               </span>
               <span className="rest" inert={!open}>
                 <b>{f.username}</b>
-                {canInvite && (
-                  <button className={`fbtn${invite.includes(f.id) ? ' on' : ''}`} aria-pressed={invite.includes(f.id)} onClick={() => onInvite(f.id)}>
-                    {invite.includes(f.id) ? 'Invited' : 'Invite'}
+                {invite && (
+                  <button className={`fbtn${invite.picked.includes(f.id) ? ' on' : ''}`} aria-pressed={invite.picked.includes(f.id)} onClick={() => invite.toggle(f.id)}>
+                    {invite.picked.includes(f.id) ? 'Invited' : 'Invite'}
                   </button>
                 )}
               </span>

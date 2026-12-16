@@ -79,4 +79,4 @@ design review and code review skills and log the result under "Reviews".
 - Known gaps (see README): chess threefold repetition, checkers draw rule,
   promotion picker, checkers transposition table / move ordering.
 
-| 2026-12-16 | Friends sidebar (design skills applied by hand, no full review yet) | Rail opaque, docks at 1400px; "AI yellow" still wraps in the Estates seat list at 1410px (pre-existing narrow column) | open |
+| 2026-12-16 | Friends sidebar (design skills applied by hand, no full review yet) | Rail opaque, docks at 1400px; "AI yellow" still wraps in the Estates seat list at 1410px (pre-existing narrow column) | fixed in the next commit: stale "Invited" after switching mode, rail state lost between pages, confirm before leaving a game by Accept, lobby pick rule tested | done |

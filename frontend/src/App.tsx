@@ -6,6 +6,7 @@ import { SEATS } from './parcheesi'
 import { GameView } from './GameView'
 import { Piece } from './Piece'
 import { Shell } from './Shell'
+import { pickFriend } from './presence.ts'
 import { Disc } from './Connect4Game'
 import { Tile } from './Tile'
 
@@ -78,8 +79,11 @@ export default function App() {
 
   const multi = type === 'parcheesi' || type === 'dominoes' || type === 'estates' // more than two seats
   const limit = multi ? 3 : 1
-  const toggle = (id: string) =>
-    setInvite((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : limit === 1 ? [id] : [...cur, id].slice(0, limit)))
+  const toggle = (id: string) => {
+    const next = pickFriend(invite, id, limit, mode)
+    setInvite(next.picked)
+    setMode(next.mode)
+  }
   const picker = (
     <fieldset className="invite">
       <legend className="caps">Invite {limit === 1 ? 'a friend' : 'up to 3 friends'}</legend>
@@ -145,7 +149,7 @@ export default function App() {
   }
 
   return (
-    <Shell active={type} onHome={() => open(null)} onPick={pick} invite={{ picked: invite, toggle: (id) => { setMode('friends'); toggle(id) } }}>
+    <Shell active={type} onHome={() => open(null)} onPick={pick} invite={{ picked: mode === 'friends' ? invite : [], toggle }}>
       <main className="lobby">
         <div className="intro">
           <h1>Pull up a chair.</h1>
